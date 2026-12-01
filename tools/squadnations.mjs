@@ -118,6 +118,21 @@ for (const [id, L] of Object.entries(leagues)) {
   }
   if (big) fails.push(`${big} grounds of the lower divisions are over their division's ceiling, such as ${ex}`);
 }
+// a club whose city is one of its nation's regions sits in that region (a club of Nagano put on the map in Okayama came from a place
+// taken from another club's)
+{
+  const off = [];
+  for (const l of D.LEAGUES) {
+    const cents = D.REGION_CENTRES[l.nat],
+      rows = D[l.clubs];
+    if (!cents || !rows) continue;
+    const names = new Set(cents.map((c) => c.n));
+    for (const r of rows)
+      if (names.has(r[2]) && D.clubRegion({ id: 'c_' + r[1], nat: l.nat }) !== r[2]) off.push(`${r[0]} (${r[2]})`);
+  }
+  if (off.length)
+    fails.push(`${off.length} clubs sit in another region than their city: ${off.slice(0, 4).join(', ')}`);
+}
 // club text written for Europe is put in terms of the club's own continent
 if (FM.Cups.regional('dreaming of European nights', 'JPN') !== 'dreaming of Asian nights')
   fails.push('regional text: a Japanese club dreams of European nights');
