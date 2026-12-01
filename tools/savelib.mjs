@@ -242,6 +242,32 @@ export function testFile(file, { days = 5 } = {}) {
           problems.push(`${W.short(p)} is listed away for ${code} but is not in its squad`);
       }
     }
+    // a manager with a club and a national team is stopped the day before the nation's first match of a window, once
+    if (S.nteams && uc && W.employed() && S.quals && S.quals.groups.length) {
+      const day0 = S.day,
+        nat0 = S.user.nation,
+        eve0 = S.eveDay,
+        at = S.calendar.findIndex((d, i) => i >= day0 && d.type === 'intl' && /a$/.test(d.tag));
+      if (at >= 0) {
+        try {
+          S.user.nation = S.quals.groups[0].teams[0];
+          S.day = at;
+          S.eveDay = undefined;
+          const up = I.upcoming()[0];
+          if (up && up.opp && up.md === 1) {
+            if (!W.hasNationJob()) problems.push('the national job did not count for the eve check');
+            else if (!FM.Season.natEve())
+              problems.push('a manager of a club and a nation was not stopped before the window');
+            S.eveDay = `${S.year}.${S.day}`;
+            if (FM.Season.natEve()) problems.push('the stop before the window came twice');
+          }
+        } finally {
+          S.day = day0;
+          S.user.nation = nat0;
+          S.eveDay = eve0;
+        }
+      }
+    }
   } catch (e) {
     problems.push('the substitution or number check failed: ' + e.message);
   }

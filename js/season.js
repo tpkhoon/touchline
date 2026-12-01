@@ -1425,6 +1425,17 @@
               ? 'Summer finals'
               : 'Playoffs';
   };
+  // A manager with a club and a national team: a skip stops the day before the nation's first match of a window (the next day to
+  // play is the break, and the nation has a match in it), once, so the squad can be looked at before the final squad is made on the
+  // day itself. Not asked of a manager with no club (his nation's match stops the skip as it is) or of the sim without stopping.
+  Sea.natEve = function () {
+    const S = FM.S,
+      next = S.calendar[S.day];
+    if (!W.employed() || !W.hasNationJob() || !next || next.type !== 'intl' || !/a$/.test(next.tag || '')) return false;
+    if (S.eveDay === `${S.year}.${S.day}`) return false;
+    const up = FM.Intl.upcoming()[0];
+    return !!(up && up.opp && up.md === 1);
+  };
   // Sim through days without a match of ours; stop for our next fixture, a decision in the feed,
   // a transfer window opening or closing, or the season's end
   // A generator (yields [daysDone, label] before each day) so a caller can pause between days to draw progress
@@ -1446,7 +1457,8 @@
     const dn0 = Sea.dnToday();
     let k = 0;
     const nationOnly = !employed0 && W.hasNationJob();
-    let natMatch = false;
+    let natMatch = false,
+      natEve = false;
     do {
       if (nationOnly && Sea.userFixture()) {
         natMatch = true; // (a match of the nation's is waiting: it is played, not skipped)
@@ -1467,6 +1479,7 @@
       !Sea.stopRequested &&
       !winChange &&
       !deadline &&
+      !(natEve = Sea.natEve()) &&
       !Sea.userFixture() &&
       !S.user.sacked &&
       W.employed() === employed0 &&
@@ -1482,6 +1495,7 @@
       win0,
       deadline,
       natMatch,
+      natEve: natEve && !!(S.eveDay = `${S.year}.${S.day}`),
       pending: !summary && Sea.pendingDecision(),
       pendingText: !summary && Sea.pendingText(),
       cap: !summary && k >= (W.employed() ? 12 : 21),
@@ -1523,6 +1537,7 @@
     // played (a skip, a wait for an offer and "sim without stopping" used to play it unseen, two matches in 99 days in a playtest)
     const nationOnly = !employed0 && W.hasNationJob();
     let natMatch = false,
+      natEve = false,
       rounds = 0;
     do {
       if (nationOnly && Sea.userFixture()) {
@@ -1568,6 +1583,7 @@
       !S.user.sacked &&
       W.employed() === employed0 &&
       (opt.auto || !newOffer()) && // (out of work, the sim without stopping does not stop for an offer either)
+      (opt.auto || !(natEve = Sea.natEve())) &&
       Sea.today() &&
       (opt.auto || !Sea.pendingDecision())
     );
@@ -1580,6 +1596,7 @@
       deadline,
       handled: opt.auto ? handled : null,
       natMatch,
+      natEve: natEve && !!(S.eveDay = `${S.year}.${S.day}`),
       pending: !summary && Sea.pendingDecision(),
       pendingText: !summary && Sea.pendingText(),
       done: !summary && n >= days,
