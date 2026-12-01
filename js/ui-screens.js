@@ -1307,7 +1307,7 @@
     ];
     const { xi } = W.pickXI(club().id, S().user.tactic);
     const starters = new Set(xi.filter(Boolean).map((p) => p.id));
-    const foreign = sq.filter((p) => p.nat !== club().nat).length;
+    const foreign = sq.filter((p) => FM.Reg.isForeign(p, club())).length; // (no passport of the club's nation: a dual national is not foreign)
     const expiring = sq.filter((p) => !p.loan && p.contract <= S().year).length;
     const extra = (p) =>
       `${p.loan && p.loan.from && CL(p.loan.from) ? ` · <span style="color:var(--acc)">on loan from ${esc(CL(p.loan.from).name)}</span>` : ''}${q.sort === 'wage' ? ` · ${U.money(p.wage)}/wk` : ''}${q.sort === 'pa' ? ` · potential ${C.starText(p.pa, p.pos)}` : ''}${starters.has(p.id) ? ' · <span style="color:var(--acc)">XI</span>' : ''}${q.alt ? altLine(p) : ''}${q.stat ? UI.standout(p) : ''}${p.form.length ? ' · ' + U.avg(p.form.slice(-5)).toFixed(1) + ' avg' : ''}`;
