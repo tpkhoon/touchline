@@ -55,6 +55,15 @@ const ok = (cond, what) => {
     );
   }
   eq(I.groupCount(53, 8, 6, true), 9, 'a pool with a runners-up play-off keeps its groups');
+  // a ground follows the division: the top flight keeps its capacity, a lower division holds it to what it fills
+  {
+    const lg = (t) => D.LEAGUES.find((l) => l.tier === t).id;
+    eq(W.groundCap(70000, lg(1), 'giant', false), 70000, 'a top-flight ground is not held down');
+    eq(W.groundCap(70000, lg(2), 'giant', false), 36000, 'a second-division ground is held to 36,000');
+    eq(W.groundCap(70000, lg(3), 'fallen', false), 27500, 'a fallen club of the third division keeps a quarter more');
+    eq(W.groundCap(5000, lg(4), 'youth', false), 5000, 'a small ground is left as it is');
+    eq(W.groundCap(70000, lg(4), 'youth', true), 70000, 'a capacity from reputation is left as it is');
+  }
   // a squad is balanced: a pool deep in one position does not fill it, and every part of the pitch is covered
   const mk = (pos, n, ca) => Array.from({ length: n }, (_, i) => ({ pos, ca: ca - i, id: pos + i }));
   const ordered = [

@@ -3385,6 +3385,20 @@
   // playing in another nation's league: the club keeps its own nationality (D.CLUB_NAT, by club code), not the league's
   D.CLUB_NAT = D.CLUB_NAT || {};
   W.leagueOpen = (comp, nat) => !!comp && (comp.nat === nat || (comp.nats || []).includes(nat));
+  // A ground follows the division: the club data's capacities were written without regard to it (the median ground was the same in the
+  // top flight and the fourth division), so below the top flight a capacity is held to what the division fills: 36,000 in the second,
+  // 22,000 in the third, 14,000 in the fourth, 9,000 below it. A club of a proud past (a fallen or historic one) may keep a quarter
+  // more. A capacity the club's reputation gave (no row of its own) is already in proportion.
+  W.GROUND_CEIL = { 2: 36000, 3: 22000, 4: 14000, 5: 9000 };
+  W.groundCap = function (cap, compId, identity, derived) {
+    if (derived) return cap;
+    const lg = D.LEAGUES.find((x) => x.id === compId),
+      t = lg ? Math.min(lg.tier, 5) : 1,
+      ceil = W.GROUND_CEIL[t];
+    if (!ceil) return cap;
+    const proud = identity === 'fallen' || identity === 'historic' ? 1.25 : 1;
+    return Math.min(cap, Math.round((ceil * proud) / 500) * 500);
+  };
   W.mkClub = function (row, compId, nat, sim) {
     const S = FM.S;
     {
@@ -3397,7 +3411,7 @@
       short = info[0] || code.replace(/([A-Z]{3,})\d$/, '$1'); // what the game shows: the club's real abbreviation
     const stadium =
       row[7] || { MEX: `Estadio ${city}`, MAR: `Stade de ${city}`, SRB: `Stadion ${city}` }[nat] || `${city} Stadium`;
-    const cap = row[8] || Math.round((8000 + (rep - 40) * 900) / 500) * 500;
+    const cap = W.groundCap(row[8] || Math.round((8000 + (rep - 40) * 900) / 500) * 500, compId, identity, !row[8]);
     const id = 'c_' + code,
       parent = row[9] ? 'c_' + row[9] : null; // a B team's parent club
     const idt = D.IDENTITY[identity];

@@ -105,6 +105,19 @@ for (const [id, L] of Object.entries(leagues)) {
   });
   if (rolled.length) fails.push(`${rolled.length} clubs are asked to win a derby against a club of another division`);
 }
+// a ground follows its division: no ground of a lower division is larger than that division's ceiling (a proud club's a quarter more)
+{
+  let big = 0,
+    ex = '';
+  for (const c of Object.values(S.clubs)) {
+    const t = c.comp && S.comps[c.comp] && S.comps[c.comp].tier;
+    if (!t || t < 2 || c.parent || c.sim === 'nation' || c.policy) continue;
+    const cap = c.stadium.cap0 || c.stadium.cap,
+      ceil = Math.round((W.GROUND_CEIL[Math.min(t, 5)] * 1.25) / 500) * 500;
+    if (cap > ceil && D.CLUB_INFO) (big++, (ex ||= `${c.name} (${cap}, tier ${t})`));
+  }
+  if (big) fails.push(`${big} grounds of the lower divisions are over their division's ceiling, such as ${ex}`);
+}
 // club text written for Europe is put in terms of the club's own continent
 if (FM.Cups.regional('dreaming of European nights', 'JPN') !== 'dreaming of Asian nights')
   fails.push('regional text: a Japanese club dreams of European nights');
