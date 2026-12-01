@@ -1214,7 +1214,7 @@
           .map((id) => {
             const n = T(id),
               ok = FM.Intl.canTake(n);
-            return `<div class="row small" style="padding:11px 0;min-height:44px;border-top:1px solid var(--line)"><span style="font-size:22px">${C.flag(n.code)}</span><div class="grow"><div class="b tap" data-act="nation" data-id="${id}" style="padding:14px 0;margin:-14px 0">${esc(n.name)} <span class="small dim">· squad ›</span></div><div class="tiny dim">World #${FM.Intl.ranked().indexOf(n) + 1} · needs ${FM.Intl.badgeNeeded(n)}${ok.ok ? '' : ' · ' + esc(ok.why)}</div></div><button class="btn sm ${ok.ok ? 'pri' : ''}" data-act="ntTake" data-id="${id}" ${ok.ok ? '' : 'disabled'}>Apply</button></div>`;
+            return `<div class="row small" style="padding:11px 0;min-height:44px;border-top:1px solid var(--line)"><span style="font-size:22px">${C.flag(n.code)}</span><div class="grow"><div class="b tap" data-act="nation" data-id="${id}" style="padding:14px 0;margin:-14px 0">${esc(n.name)} <span class="small dim">· squad ›</span></div><div class="tiny dim">World #${FM.Intl.ranked().indexOf(n) + 1} · needs ${FM.Intl.badgeNeeded(n)}${ok.ok ? '' : ' · ' + esc(ok.why)}</div></div><button class="btn sm ${ok.ok && !(s.ntApps || {})[id] ? 'pri' : ''}" data-act="ntTake" data-id="${id}" ${ok.ok && !(s.ntApps || {})[id] ? '' : 'disabled'}>${(s.ntApps || {})[id] ? 'Applied' : 'Apply'}</button></div>`;
           })
           .join('') || '<div class="small dim" style="margin-top:6px">No vacancies right now.</div>'
       }<div class="tiny dim" style="margin-top:8px">${W.employed() ? 'You keep your club job. ' : ''}National teams play in the international breaks and the summer finals; failing to qualify ends the job.</div></div>`;
@@ -1384,7 +1384,7 @@
         .join('')}`;
   };
   UI.acts.ntTake = (d) => {
-    const r = FM.Intl.takeJob(d.id);
+    const r = FM.Intl.applyJob(d.id);
     UI.toast(r.msg, 3500);
     UI.save();
     UI.render();

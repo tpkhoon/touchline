@@ -2685,6 +2685,56 @@
     if (home && s.user.nation !== home.id && !jobs.includes(home) && Math.random() < 0.35)
       jobs = jobs.slice(0, 3).concat(home); // your own country comes calling now and then
     s.ntJobs = jobs.map((t) => t.id).sort((a, b) => T(b).coef - T(a).coef);
+    s.ntApps = {}; // (applications go with the vacancies they were for)
+  };
+  // Applying: the federation answers in three to six days. Your chance is about even at the reputation they ask for and better above it
+  // (your own country gives a chance to one of its own); an answer of no closes the vacancy to you for the year. Taking the job straight
+  // from the board (I.takeJob) is what an offer does once it has been made.
+  I.applyChance = function (t) {
+    const u = S().user,
+      need = t.rep - 30 - (u.nat === t.code ? 8 : 0);
+    return U.clamp(0.55 + (u.rep - need) * 0.02 + (u.nat === t.code ? 0.1 : 0), 0.4, 0.95);
+  };
+  I.applyJob = function (id) {
+    const s = S(),
+      t = T(id);
+    if (!t || !(s.ntJobs || []).includes(id)) return { ok: false, msg: 'That job is no longer available.' };
+    if (s.ntApps && s.ntApps[id])
+      return { ok: false, msg: `You have applied to ${t.name}: the federation has not answered yet.` };
+    if (s.ntRefused && s.ntRefused[id] === s.year) return { ok: false, msg: `${t.name} turned you down this year.` };
+    const c = I.canTake(t);
+    if (!c.ok) return { ok: false, msg: c.why };
+    (s.ntApps = s.ntApps || {})[id] = { due: FM.Season.dnToday() + U.randi(3, 6) };
+    return { ok: true, msg: `Application sent to the ${t.name} federation: they will answer in a few days.` };
+  };
+  // Each day: the federations whose answer is due reply (an appointment, or a no)
+  I.processApps = function () {
+    const s = S(),
+      apps = s.ntApps;
+    if (!apps) return;
+    const today = FM.Season.dnToday();
+    for (const id of Object.keys(apps)) {
+      if (apps[id].due > today) continue;
+      delete apps[id];
+      const t = T(id);
+      if (!t || !(s.ntJobs || []).includes(id)) continue;
+      if (Math.random() < I.applyChance(t) && I.canTake(t).ok) {
+        const r = I.takeJob(id);
+        FM.News.add({
+          type: 'board',
+          title: `${t.name} appoint you`,
+          body: `The federation has chosen you as manager. ${r.msg}`,
+        });
+      } else {
+        s.ntJobs = s.ntJobs.filter((x) => x !== id);
+        (s.ntRefused = s.ntRefused || {})[id] = s.year;
+        FM.News.add({
+          type: 'board',
+          title: `${t.name} turn you down`,
+          body: `The federation has gone for another candidate. The job is closed to you this year.`,
+        });
+      }
+    }
   };
   I.takeJob = function (id) {
     const s = S(),

@@ -268,6 +268,45 @@ export function testFile(file, { days = 5 } = {}) {
         }
       }
     }
+    // a national job is applied for: the answer comes in a few days, a no closes the vacancy for the year
+    if (S.nteams && (S.ntJobs || []).length) {
+      const id = S.ntJobs[0],
+        u = S.user,
+        keep = JSON.stringify({
+          ntJobs: S.ntJobs,
+          rep: u.rep,
+          badges: u.badges,
+          ntApps: S.ntApps,
+          ntRefused: S.ntRefused,
+        }),
+        rnd = ctx.Math.random;
+      try {
+        u.rep = 100;
+        u.badges = FM.D.BADGES[FM.D.BADGES.length - 1];
+        S.ntApps = {};
+        const r1 = I.applyJob(id);
+        if (!r1.ok) problems.push(`applying for a national job failed: ${r1.msg}`);
+        else {
+          if (I.applyJob(id).ok) problems.push('a second application to the same federation was accepted');
+          if (!S.ntApps[id] || S.ntApps[id].due <= FM.Season.dnToday())
+            problems.push('the federation answered on the day of the application');
+          S.ntApps[id].due = FM.Season.dnToday();
+          ctx.Math.random = () => 0.999;
+          I.processApps();
+          if (S.ntApps[id]) problems.push('a federation did not answer an application that was due');
+          if (S.ntJobs.includes(id)) problems.push('a refused vacancy is still on the board');
+          if (I.applyJob(id).ok) problems.push('a refused vacancy took a new application in the same year');
+        }
+      } finally {
+        ctx.Math.random = rnd;
+        const k = JSON.parse(keep);
+        S.ntJobs = k.ntJobs;
+        u.rep = k.rep;
+        u.badges = k.badges;
+        S.ntApps = k.ntApps;
+        S.ntRefused = k.ntRefused;
+      }
+    }
   } catch (e) {
     problems.push('the substitution or number check failed: ' + e.message);
   }

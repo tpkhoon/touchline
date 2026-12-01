@@ -1649,6 +1649,7 @@
       Sea.apply(fx, m);
     }
     if (today && (today.type === 'intl' || today.type === 'tourn')) FM.Intl.afterDay(today);
+    if (S.ntApps && FM.Intl.processApps) FM.Intl.processApps(); // (a federation's answer to an application)
     if (snap && !(S.settings || {}).noDigest) FM.Matchday.digest(today, snap);
     if (today && today.type === 'league') {
       FM.Records.afterLeagueDay(today);
