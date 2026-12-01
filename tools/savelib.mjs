@@ -307,6 +307,16 @@ export function testFile(file, { days = 5 } = {}) {
         S.ntRefused = k.ntRefused;
       }
     }
+    // the days of a window are spread out (a home match and an away match across a continent are not on consecutive days), and the
+    // qualifying's format text says what the draw does
+    {
+      const intl = S.calendar.filter((d) => d.type === 'intl' && d.dn != null);
+      for (let i = 1; i < intl.length; i++)
+        if (intl[i].dn - intl[i - 1].dn < 3)
+          problems.push(`two international days are ${intl[i].dn - intl[i - 1].dn} days apart (${intl[i].tag})`);
+      if (!I.qualFormatText().includes(`up to ${I.QUAL_HOME_AWAY_MAX} plays home and away`))
+        problems.push('the qualifying format text does not say what the draw does');
+    }
   } catch (e) {
     problems.push('the substitution or number check failed: ' + e.message);
   }

@@ -1207,6 +1207,14 @@
     ({ world: 'World Championship', continental: 'continental championships', confed: 'Continental Champions Trophy' })[
       kind
     ];
+  // Who hosts the tournament of the qualifying that is under way: named once the qualifying has begun (they are drawn with it), and
+  // said not to be chosen yet before that
+  I.hostsText = function () {
+    const q = S().quals;
+    if (!q || !q.hosts) return 'hosts not chosen yet';
+    const ids = [...new Set(Object.values(q.hosts).flat())].filter((id) => T(id));
+    return ids.length ? `host${ids.length === 1 ? '' : 's'} ${ids.map((id) => T(id).name).join(', ')}` : 'no host';
+  };
   I.nextTournament = function () {
     for (let y = S().year; y < S().year + 4; y++) {
       const k = I.tournamentFor(y);
@@ -1260,11 +1268,17 @@
   // How many groups a pool of n teams with `slots` places is drawn in: the teams over the group size, but never more groups than places (a
   // group winner with no place to go to is the arithmetic of "twelve groups for eight places"), no group of three where one group fewer
   // will do, and no group of more than six (the window has no more matchdays). A pool with a runners-up play-off keeps the groups it has.
+  // The qualifying groups' rules in one place, for the draw and for every text that describes it: a group of up to four plays home and
+  // away, a bigger one once each, and a window has six matchdays at most (so a group is never larger than six)
+  I.QUAL_HOME_AWAY_MAX = 4;
+  I.QUAL_GROUP_MAX = 6;
+  I.qualFormatText = () =>
+    `The nations of each part of the world are drawn into groups by ranking. A group of up to ${I.QUAL_HOME_AWAY_MAX} plays home and away, a bigger one (up to ${I.QUAL_GROUP_MAX}) once each. The group winners go through first, then the runners-up (in a pool with a runners-up play-off, after it), until the places are filled; there are never more groups than places.`;
   I.groupCount = (n, slots, size, runners) => {
     let g = Math.max(1, Math.ceil(n / (size || 4)));
     if (!runners && slots > 0 && g > slots) g = slots;
     else if (!runners && g > 1 && n < 4 * g && n >= 4 * (g - 1)) g--;
-    return Math.max(g, Math.ceil(n / 6));
+    return Math.max(g, Math.ceil(n / I.QUAL_GROUP_MAX));
   };
   // Draw a pool's qualifying groups from its teams (in ranking order, snake-seeded); start = the matchday of the first round
   const addPoolGroups = (q, kind, tn, regions, key, slots, teams, o, start) => {
@@ -1290,7 +1304,7 @@
     groups.forEach((ids, gi) => {
       const rr = W.roundRobin(ids);
       // (the groups of up to four play home and away, as the sheets say of every confederation; a bigger group plays once each)
-      const rounds = ids.length <= 4 ? rr : rr.slice(0, rr.length / 2);
+      const rounds = ids.length <= I.QUAL_HOME_AWAY_MAX ? rr : rr.slice(0, rr.length / 2);
       const letter =
         gi < 26
           ? String.fromCharCode(65 + gi)

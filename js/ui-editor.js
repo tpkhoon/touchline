@@ -4928,7 +4928,7 @@
               .join('')}</select></div>`,
         )
         .join('')}
-      <div class="tiny dim" style="margin-top:6px;line-height:1.5">The nations of each part of the world are drawn into groups by ranking, and the group winners go through first, then the runners-up, until the places are filled. Groups of four and three play each other once, pairs home and away; the two windows of the season have four match days.</div>
+      <div class="tiny dim" style="margin-top:6px;line-height:1.5">${esc(FM.Intl.qualFormatText())}</div>
       <div class="ng-label">How the draws are made <span class="tiny dim">· pots by ranking, a snake of the ranking, or no seeding</span></div>
       ${Object.values(FM.Intl.TOURNS)
         .flat()
