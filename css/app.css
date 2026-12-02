@@ -201,7 +201,7 @@ main {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 14px 16px 90px;
+  padding: 14px 16px calc(var(--nav-h, 96px) + 20px);
   scroll-behavior: smooth;
 }
 main::-webkit-scrollbar {
@@ -2208,10 +2208,12 @@ table.t tr.zone-down td:first-child {
   z-index: 55;
 }
 .toast {
-  bottom: calc(96px + env(safe-area-inset-bottom));
+  bottom: calc(var(--nav-h, 96px) + 12px);
 }
+/* (the bottom bar's real height, measured by js/ui-access.js, plus a margin: the last card is never behind the nav) */
 main {
-  padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--nav-h, 96px) + 20px);
+  scroll-padding-bottom: calc(var(--nav-h, 96px) + 20px);
 }
 /* Landscape phones and tablets: keep content clear of side notches */
 #app {

@@ -1314,7 +1314,8 @@
       n.year === FM.S.year &&
       ((n.type === 'bid' && n.data.status === 'open') ||
         ((n.type === 'press' || n.type === 'meeting' || n.type === 'desk') && !n.resolved) ||
-        (n.type === 'youth' && n.intake && !n.done)));
+        (n.type === 'youth' && n.intake && !n.done) ||
+        (n.clauseKey && FM.S.players[n.clauseKey] && FM.S.players[n.clauseKey].clauseWarn)));
   // The last day of the season is when the player chooses how much of the world is simulated next season (S.simNext; the choice is
   // settled by Sea.applySimNext when the season ends). A skip stops there once a season, unless the sim runs on its own.
   Sea.detailDue = () => {
@@ -1335,6 +1336,7 @@
       meeting: ['a player who wants a meeting', 'players who want a meeting'],
       desk: ['a transfer decision', 'transfer decisions'],
       youth: ['the youth intake day', 'youth intake days'],
+      club: ['a release clause about to be triggered on a key player', 'release clauses about to be triggered'],
     };
     const parts = Object.entries(c).map(([k, n]) => (n === 1 ? NAME[k][0] : `${n} ${NAME[k][1]}`));
     if (Sea.detailDue()) {
@@ -1450,6 +1452,7 @@
       employed0 = W.employed();
     let deadline = false;
     Sea.stopRequested = false;
+    S.autoSim = false;
     // Out of work: stop for any offer that wasn't on the table when the wait began (the window doesn't matter); in a job, for a
     // club that comes for you
     const newOffer = () => (W.employed() ? S.user.poach || [] : S.user.offers || []).some((o) => !seen.has(o.id));
@@ -1517,6 +1520,7 @@
       winChange = false,
       deadline = false;
     const handled = { bids: 0, sold: 0, press: 0, meetings: 0, desk: 0 };
+    S.autoSim = !!opt.auto; // (a sim without stopping: the staff must not sell a key player for you, Contracts.releaseClauses)
     const win0 = Sea.windowOpen(),
       dd0 = FM.Market.isDeadline(),
       seen = new Set([...(S.user.offers || []), ...(S.user.poach || [])].map((o) => o.id)),
@@ -1587,6 +1591,7 @@
       Sea.today() &&
       (opt.auto || !Sea.pendingDecision())
     );
+    S.autoSim = false;
     return {
       summary,
       n,

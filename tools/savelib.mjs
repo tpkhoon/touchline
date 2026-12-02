@@ -317,6 +317,40 @@ export function testFile(file, { days = 5 } = {}) {
       if (!I.qualFormatText().includes(`up to ${I.QUAL_HOME_AWAY_MAX} plays home and away`))
         problems.push('the qualifying format text does not say what the draw does');
     }
+    // a release clause on a key player is not paid while the sim runs without stopping (the staff do not sell the side's best player
+    // for you), and the warning day stops a sim you are running
+    if (uc && W.employed()) {
+      const key = W.squad(uc.id)
+          .filter((p) => !p.loan)
+          .sort((x, y) => y.ca - x.ca)[0],
+        buyer = Object.values(S.clubs).find((c) => c.id !== uc.id && !W.isUser(c.id));
+      if (key && buyer) {
+        const keep = JSON.stringify({
+          deal: key.deal || null,
+          warn: key.clauseWarn || null,
+          auto: S.autoSim,
+          budget: buyer.budget,
+        });
+        try {
+          key.deal = { ...(key.deal || {}), release: 1e6 };
+          buyer.budget = 1e9;
+          key.clauseWarn = { club: buyer.id, fee: 1e6, day: S.day - 1 };
+          S.autoSim = true;
+          if (!FM.Contracts.keyStarter(key)) problems.push('the best player of the squad is not a key starter');
+          FM.Contracts.releaseClauses();
+          if (key.clubId !== uc.id)
+            problems.push('a key player was sold on a release clause while the sim ran without stopping');
+        } finally {
+          const k = JSON.parse(keep);
+          if (k.deal) key.deal = k.deal;
+          else delete key.deal;
+          if (k.warn) key.clauseWarn = k.warn;
+          else delete key.clauseWarn;
+          S.autoSim = k.auto;
+          buyer.budget = k.budget;
+        }
+      }
+    }
   } catch (e) {
     problems.push('the substitution or number check failed: ' + e.message);
   }

@@ -370,3 +370,34 @@
     return log ? `${base}\n\nErrors logged on this device:\n${log}` : base;
   };
 })();
+
+// The bottom bar's height, as it is on this screen (a notch, a larger text size, a wrapped label): the page leaves exactly that room
+// at the foot of the scroll, so the last card, the tip card and the full-time summary are never hidden behind the navigation
+(function () {
+  let queued = false;
+  const fit = () => {
+    queued = false;
+    try {
+      const nav = document.querySelector('.nav');
+      if (nav && nav.offsetHeight) document.documentElement.style.setProperty('--nav-h', nav.offsetHeight + 'px');
+    } catch (e) {
+      /* (no document: nothing to measure) */
+    }
+  };
+  const soon = () => {
+    if (queued || typeof requestAnimationFrame !== 'function') return;
+    queued = true;
+    requestAnimationFrame(fit);
+  };
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  window.addEventListener('resize', soon);
+  window.addEventListener('orientationchange', soon);
+  const start = () => {
+    const app = document.getElementById('app');
+    if (app && typeof MutationObserver === 'function')
+      new MutationObserver(soon).observe(app, { childList: true, subtree: true });
+    soon();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();

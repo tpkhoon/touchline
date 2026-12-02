@@ -480,6 +480,16 @@
   // AI clubs meeting a release clause can take a player — you can't stop them
   // A clause is never sprung without notice: the buyer is named a game day before the payment, which is the
   // manager's chance to talk to the player or tie him to a new deal.
+  // A player the side is built on: in the eleven it would pick now, or the best of his position in the squad. His clause is never paid
+  // while the game plays on for you (a sim without stopping): the sale waits for you.
+  Co.keyStarter = function (p) {
+    const uc = W.userClub();
+    if (!uc || p.clubId !== uc.id) return false;
+    const { xi } = W.pickXI(uc.id, S().user.tactic);
+    if ((xi || []).some((x) => x && x.id === p.id)) return true;
+    const mates = W.squad(uc.id).filter((q) => q.pos === p.pos && !q.inj);
+    return !mates.some((q) => q.ca > p.ca);
+  };
   Co.releaseClauses = function () {
     const s = S(),
       uc = W.userClub();
@@ -492,8 +502,20 @@
       delete p.clauseWarn;
       const b = s.clubs[w.club];
       if (s.day - w.day > 3) continue; // a stale warning (the window shut in between) lapses
-      if (b && b.budget >= p.deal.release && p.deal.release === w.fee && p.clubId === uc.id)
+      if (b && b.budget >= p.deal.release && p.deal.release === w.fee && p.clubId === uc.id) {
+        if (s.autoSim && Co.keyStarter(p)) {
+          // (the staff do not sell the side's key player for you: the buyer's payment is turned away and the feed says so)
+          FM.News.add({
+            type: 'club',
+            title: `${b.name}'s release clause for ${W.name(p)} was not paid`,
+            body: `${b.name} were ready to pay ${U.money(p.deal.release)}, but ${W.short(p)} is one of your key players and the sim was running without stopping, so the sale waits for you. They may try again.`,
+            pid: p.id,
+            clubId: uc.id,
+          });
+          continue;
+        }
         return Co.payClause(p, b, uc);
+      }
     }
     for (const p of cands) {
       if (p.clauseWarn) continue;
@@ -531,6 +553,7 @@
         body: `${b.name} are ready to pay the ${U.money(p.deal.release)} in ${W.short(p)}'s contract and are expected to do so within days. A new contract with a higher clause, or a word with the player, is your only chance to stop it.`,
         pid: p.id,
         clubId: uc.id,
+        clauseKey: Co.keyStarter(p) ? p.id : undefined, // (a key player's: the sim stops on the day, for you to answer)
       });
       return; // one per day is drama enough
     }
