@@ -30,9 +30,9 @@
     };
     const mine = T && (at(T.capt) || at(T.captAuto));
     if (mine) return mine;
-    const sq = W.squad(clubId)
-      .sort((a, b) => b.ca - a.ca)
-      .slice(0, 16);
+    // (a player on loan from another club does not wear the armband by default: he has no say in a club he will leave)
+    const own = W.squad(clubId).filter((p) => !(p.loan && !p.loan.military)),
+      sq = (own.length >= 11 ? own : W.squad(clubId)).sort((a, b) => b.ca - a.ca).slice(0, 16);
     const natural = sq.sort((a, b) => Md.captainScore(b) - Md.captainScore(a))[0] || null;
     if (T) T.captAuto = natural && natural.id;
     return natural;

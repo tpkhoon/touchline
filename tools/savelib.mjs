@@ -204,23 +204,31 @@ export function testFile(file, { days = 5 } = {}) {
       uc = W.userClub();
     if (W.employed() && uc) {
       const opp = Object.values(S.clubs).find((c) => c.comp === uc.comp && c.id !== uc.id);
-      const m = new FM.Match({ h: uc.id, a: opp.id, comp: uc.comp, live: true });
-      for (let i = 0; i < 60; i++) m.step();
-      const sd = m.sides.find((x) => x.user);
-      if (!m.finished && sd && sd.subsLeft > 0) {
+      // (another call may come first, a red card or an injury: the tired call is looked for in a few matches, each a new one)
+      let seen = false,
+        changed = false,
+        last = 'no prompt';
+      for (let attempt = 0; attempt < 10 && !changed; attempt++) {
+        const m = new FM.Match({ h: uc.id, a: opp.id, comp: uc.comp, live: true });
+        for (let i = 0; i < 60; i++) m.step();
+        const sd = m.sides.find((x) => x.user);
+        if (m.finished || !sd || !(sd.subsLeft > 0)) continue;
         m.onPitch(sd)
           .filter(({ i }) => sd.slots[i].t !== 'GK')
           .slice(0, 2)
           .forEach(({ p }) => (sd.st[p.id] = 40));
         const pr = FM.Prompts.check(m);
-        if (!pr || pr.id !== 'tired')
-          problems.push(`tired legs live brought ${pr ? pr.id : 'no prompt'}, not the tired call`);
-        else {
-          const made = sd.subsMade.length;
-          pr.options[0].apply();
-          if (sd.subsMade.length <= made) problems.push('the tired call did not make a change');
+        if (!pr || pr.id !== 'tired') {
+          last = pr ? pr.id : 'no prompt';
+          continue;
         }
+        seen = true;
+        const made = sd.subsMade.length;
+        pr.options[0].apply();
+        changed = sd.subsMade.length > made; // (a match with no one on the bench to bring on makes none: another is tried)
       }
+      if (!seen) problems.push(`tired legs live brought ${last}, not the tired call`);
+      else if (!changed) problems.push('the tired call did not make a change');
     }
     const I = FM.Intl;
     if (S.nteams) {
@@ -349,6 +357,24 @@ export function testFile(file, { days = 5 } = {}) {
           S.autoSim = k.auto;
           buyer.budget = k.budget;
         }
+      }
+    }
+    // what the match report says of an injury names the part that is hurt (the report and the medical inbox are one injury), and a
+    // played-on injury is given to the physios with the type the event named
+    for (const t of FM.Injury.TYPES) {
+      const w = FM.Injury.matchWords(t);
+      if (typeof w !== 'string' || !w) problems.push(`the match words for ${t.name} are empty`);
+      else if (['hamstring', 'ankle', 'knee', 'thigh', 'calf', 'groin'].includes(t.part) && !w.includes(t.part))
+        problems.push(`"${w}" does not name the ${t.part} of a ${t.name}`);
+    }
+    {
+      const p = W.squad(uc.id).find((x) => !x.inj && !x.retired);
+      if (p) {
+        const saved = JSON.stringify(p.inj || null),
+          r = FM.Injury.hurt(p, { where: 'match', type: 'Knee sprain', weeks: 2 });
+        if (r && p.inj.type !== 'Knee sprain') problems.push(`an injury given a type came out as ${p.inj.type}`);
+        p.inj = JSON.parse(saved);
+        if (!p.inj) delete p.inj;
       }
     }
   } catch (e) {

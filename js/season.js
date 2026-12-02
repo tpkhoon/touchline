@@ -909,7 +909,8 @@
           0,
           100,
         );
-        if (sd.injured[pid]) FM.Injury.hurt(p, { where: 'match', rushed: !!p._riskPlayOn });
+        if (sd.injured[pid])
+          FM.Injury.hurt(p, { where: 'match', rushed: !!p._riskPlayOn, type: sd.injType && sd.injType[pid] });
         delete p._riskPlayOn;
       }
       if (m.motm && sd.mins[m.motm]) {

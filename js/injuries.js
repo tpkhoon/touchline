@@ -76,6 +76,25 @@
     for (const t of pool) if ((x -= t.w) <= 0) return t;
     return pool[0];
   };
+  Inj.pick = (p, where) => pickType(p, where);
+  // What a match report says of an injury, by the part that is hurt (the event and the medical report name the same injury)
+  const WORDS = {
+    hamstring: ['goes down holding his hamstring.', 'pulls up with a hamstring problem.'],
+    calf: ['pulls up clutching his calf.'],
+    groin: ['pulls up holding his groin.'],
+    thigh: ['pulls up clutching his thigh.'],
+    ankle: ['lands awkwardly and turns his ankle.', 'is down with an ankle injury.'],
+    knee: ['goes down clutching his knee.', 'twists his knee and stays down.'],
+    achilles: ['pulls up with a problem at the back of his heel.'],
+    knock: ['is down after a heavy challenge.'],
+    foot: ['is down after a heavy challenge on his foot.'],
+    ribs: ['is winded and holds his ribs after a heavy challenge.'],
+    head: ['is down after a clash of heads.'],
+    back: ['stops and holds his back.'],
+    leg: ['is down after a terrible challenge: the physios rush on.'],
+    shoulder: ['lands on his shoulder and stays down.'],
+  };
+  Inj.matchWords = (t) => U.pick(WORDS[t.part] || ['is down after a heavy challenge.']);
   const layoff = (t, p) => {
     const age = W.age(p),
       c = p.clubId && S().clubs[p.clubId];

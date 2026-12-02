@@ -2075,6 +2075,9 @@
       out = [];
     const a = FM.Staff.get('analyst'),
       n = 3 + Math.round(((a.vacant ? a.ability : (W.staffAttrs(a).dataAnalysis ?? a.ability)) - 6) / 2.5);
+    // (a vacant post gives no insight: a caretaker is not an analyst)
+    if (a.vacant)
+      return [['alert', 'The Head of Analytics post is vacant: nobody is reading the data. Hire one in Staff.']];
     const gd = me.goals - op.goals,
       xgd = me.xg - op.xg;
     if (xgd > 0.8 && gd <= 0)

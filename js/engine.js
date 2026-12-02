@@ -1405,12 +1405,16 @@
           );
           if (!sd.injured[p.id] && Math.random() < FM.Injury.matchChance(p, sd.st[p.id])) {
             sd.injured[p.id] = tl.m;
+            // (what the injury is is decided here, once: the words of the event, the player's layoff and the medical report are the same
+            // injury, and it is given to the physios when the match ends: FM.Injury.hurt, type)
+            const ij = FM.Injury.pick(p, 'match');
+            (sd.injType = sd.injType || {})[p.id] = ij.name;
             out.events.push({
               k: 'injury',
               side: sd.idx,
               pid: p.id,
               min: tl.label,
-              text: `${W.short(p)} ${U.pick(['goes down holding his hamstring.', 'pulls up clutching his thigh.', 'is down after a heavy challenge.', 'lands awkwardly and stays down.', "signals to the bench — he can't go on."])}`,
+              text: `${W.short(p)} ${FM.Injury.matchWords(ij)}`,
               big: true,
             });
             if (!sd.user) this.makeSub(sd, i, null, tl, out);
@@ -2049,7 +2053,7 @@
           ],
         });
       }
-      if (min >= 25 && min <= 38 && !used.analyst) {
+      if (min >= 25 && min <= 38 && !used.analyst && !anl.vacant) {
         const opDef = m
           .onPitch(op)
           .filter(({ i }) => ['FB', 'WB', 'CB'].includes(op.slots[i].t))
