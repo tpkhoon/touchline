@@ -1108,6 +1108,10 @@
     const sd = MV.m.sides[MV.us],
       ev = MV.m.makeSub(sd, i, pid, null);
     if (ev) {
+      // (the "Choose a replacement." line of the call that opened the sheet is done with once the change is made)
+      const tk = document.getElementById('mTicker');
+      if (tk)
+        [...tk.children].filter((c) => c.textContent.endsWith('Choose a replacement.')).forEach((c) => c.remove());
       MV.ticker(ev.text, ev.side);
       const g = MV.toGlobal(MV.us, sd.slots[i].x, 0.02);
       MV.st.dots[MV.us][i] = { x: g.x, y: g.y };

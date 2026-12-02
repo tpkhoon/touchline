@@ -133,6 +133,47 @@ for (const [id, L] of Object.entries(leagues)) {
   if (off.length)
     fails.push(`${off.length} clubs sit in another region than their city: ${off.slice(0, 4).join(', ')}`);
 }
+// a club's coordinates are in its own part of the world: in a league of one nation no club is more than 1,100 km from the league's middle
+// (a nation of islands, or the far north or south, may be further: Madeira, the Azores, the Canaries, Cape Town, northern Chile), except
+// in the nations big enough to stand more than that apart (a Spanish club once stood in South Africa and a Korean one in China, and a
+// league's longest trip was 9,500 km)
+{
+  const km = (a, b) => {
+      const r = Math.PI / 180,
+        x =
+          Math.sin(((b[0] - a[0]) * r) / 2) ** 2 +
+          Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(((b[1] - a[1]) * r) / 2) ** 2;
+      return 12742 * Math.asin(Math.sqrt(x));
+    },
+    med = (v) => v.slice().sort((x, y) => x - y)[v.length >> 1],
+    BIG = new Set(['USA', 'CAN', 'BRA', 'CHN', 'IDN', 'IND', 'RUS', 'AUS', 'ARG', 'KAZ', 'MEX']),
+    ISLANDS = new Set([
+      'POR',
+      'ESP',
+      'NOR',
+      'RSA',
+      'CHI',
+      'COD',
+      'PER',
+      'FRA',
+      'ITA',
+      'JPN',
+      'NZL',
+      'ECU',
+      'COL',
+      'VEN',
+    ]),
+    far = [];
+  for (const l of D.LEAGUES) {
+    const rows = D[l.clubs];
+    if (!rows || l.nats || BIG.has(l.nat)) continue;
+    const pts = rows.map((r) => [r, D.GEO[r[1]]]).filter(([, g]) => g);
+    if (pts.length < 4) continue;
+    const mid = [med(pts.map(([, g]) => g[0])), med(pts.map(([, g]) => g[1]))];
+    for (const [r, g] of pts) if (km(mid, g) > (ISLANDS.has(l.nat) ? 2500 : 1100)) far.push(`${r[0]} (${l.id})`);
+  }
+  if (far.length) fails.push(`${far.length} clubs stand far from their league: ${far.slice(0, 4).join(', ')}`);
+}
 // club text written for Europe is put in terms of the club's own continent
 if (FM.Cups.regional('dreaming of European nights', 'JPN') !== 'dreaming of Asian nights')
   fails.push('regional text: a Japanese club dreams of European nights');

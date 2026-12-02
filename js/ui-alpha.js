@@ -349,7 +349,7 @@
           [0.2, '20%'],
         ],
       )}
-      ${deal && deal.inst > 1 ? `<div class="small" style="margin-top:8px">Total fee ${U.money(o.fee)}: ${U.money(FM.Market.cashNow(o.fee, deal))} now${deal.inst > 1 ? ` + ${deal.inst - 1} × ${U.money(FM.Market.instPart(o.fee, deal))} a year apart` : ''}${deal.addOn ? `, plus up to ${U.money(deal.addOn)} in add-ons` : ''}</div>` : ''}
+      ${deal && (deal.inst > 1 || deal.addOn) ? `<div class="small" style="margin-top:8px">Total fee ${U.money(o.fee)}: ${U.money(FM.Market.cashNow(o.fee, deal))} now${deal.inst > 1 ? ` + ${deal.inst - 1} × ${U.money(FM.Market.instPart(o.fee, deal))} a year apart` : ''}${deal.addOn ? `, plus up to ${U.money(deal.addOn)} in add-ons (${U.money(o.fee + deal.addOn)} at most)` : ''}</div>` : ''}
       <div class="tiny dim" style="margin-top:8px">Worth ${U.money(worth)} to ${esc(seller.name)} today${st ? ` · they want ${U.money(st.ask)}${st.rounds ? ` (after ${st.rounds} counter${st.rounds === 1 ? '' : 's'})` : ''}` : ''}. Money later is worth less to them; add-ons count for half, a sell-on more on a young player.${deal ? ` You pay: ${FM.Market.describeDeal(o.fee, deal)}.` : ''}</div>`;
   }
   UI.acts.ofDeal = (d) => {
@@ -580,7 +580,7 @@
                 won.length ? `${esc(won.join(', '))}` : '',
                 info && info.m ? `Manager ${esc(info.m)}` : '',
                 info && info.t ? `${esc(info.t[0])} ${info.t[1]}` : '',
-                info && info.a ? `${esc(info.a[0])} ${info.a[1]} apps` : '',
+                info && info.a ? `${esc(info.a[0])} ${U.plural(info.a[1], 'app')}` : '',
                 ...((info && info.c) || []).map(([n, run]) => `${esc(n)}: ${esc(run)}`),
               ]
                 .filter(Boolean)
