@@ -402,6 +402,34 @@
     return s;
   };
 
+  // ---------- Fixes to the world's data ----------
+  // DATA_FIXES[n] brings a save made with world data version n to n + 1 (FM.DATA_VERSION in core.js): what the world holds changes in
+  // a later release (a club's ground, a name, a place on the map held in the save) and a save already made has the old value. A fix
+  // changes the AI clubs and the players nobody manages, never the club or the squad the manager has: it returns a line saying what
+  // it did (shown once on opening the save), or nothing when it had nothing to change. Never edit a shipped fix: add the next one.
+  Sv.DATA_FIXES = {};
+  Sv.fixData = function (s) {
+    const notes = [];
+    let v = s.dataVer || 1;
+    if (v > FM.DATA_VERSION) {
+      // (made by a newer game: it opens, with the world data it came with)
+      s.dataNewer = true;
+      return notes;
+    }
+    delete s.dataNewer;
+    for (; v < FM.DATA_VERSION; v++) {
+      const fix = Sv.DATA_FIXES[v];
+      if (fix) {
+        const note = fix(s);
+        if (note) notes.push(note);
+      }
+      s.dataVer = v + 1;
+    }
+    s.dataVer = FM.DATA_VERSION;
+    if (notes.length) s.dataNote = notes.join(' ');
+    return notes;
+  };
+
   // Upgrade a state in place. Returns the version it started from.
   Sv.upgrade = function (s) {
     const from = s.version || 1;
@@ -423,6 +451,7 @@
       s.version = v + 1;
     }
     Sv.repair(s);
+    Sv.fixData(s);
     return from;
   };
 

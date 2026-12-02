@@ -377,6 +377,41 @@ export function testFile(file, { days = 5 } = {}) {
         if (!p.inj) delete p.inj;
       }
     }
+    // a fix to the world's data reaches a save made with the earlier data version, once, and a save from a newer game opens as it is
+    {
+      const Sv = FM.Save,
+        v0 = FM.DATA_VERSION,
+        fixes = Sv.DATA_FIXES;
+      let runs = 0;
+      try {
+        FM.DATA_VERSION = v0 + 1;
+        Sv.DATA_FIXES = {
+          [v0]: (st) => {
+            runs++;
+            st.fixed = true;
+            return 'A ground was corrected.';
+          },
+        };
+        const old = { dataVer: v0 },
+          none = {}; // (a save from before the number existed holds the first version)
+        Sv.fixData(old);
+        if (!old.fixed || old.dataVer !== v0 + 1 || old.dataNote !== 'A ground was corrected.')
+          problems.push('a fix to the world data did not reach an older save');
+        Sv.fixData(old);
+        if (runs !== 1) problems.push(`a fix to the world data ran ${runs} times on one save`);
+        FM.DATA_VERSION = v0;
+        Sv.DATA_FIXES = fixes;
+        Sv.fixData(none);
+        if (none.dataVer !== v0) problems.push('a save with no data version was not given the current one');
+        const newer = { dataVer: v0 + 5 };
+        Sv.fixData(newer);
+        if (!newer.dataNewer || newer.dataVer !== v0 + 5) problems.push('a save from a newer game was changed');
+        if (S.dataVer !== v0) problems.push(`a new world holds data version ${S.dataVer}, not ${v0}`);
+      } finally {
+        FM.DATA_VERSION = v0;
+        Sv.DATA_FIXES = fixes;
+      }
+    }
   } catch (e) {
     problems.push('the substitution or number check failed: ' + e.message);
   }

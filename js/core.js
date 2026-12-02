@@ -384,6 +384,10 @@
   // Save format version. Bump it with a migration in save.js whenever the saved state changes shape.
   FM.VERSION = '0.5.0'; // the game's version (package.json)
   FM.SAVE_VERSION = 9;
+  // The version of the world's own data (the clubs, grounds, names and history the world was built with), apart from the save format: a
+  // fix to what an existing world holds is a step in Save.DATA_FIXES that brings a save from the version it was made with to the next,
+  // and this number goes up with it. A save made before the number existed holds the first version.
+  FM.DATA_VERSION = 1;
 
   FM.nextId = function (prefix) {
     FM.S.nextId = (FM.S.nextId || 1) + 1;

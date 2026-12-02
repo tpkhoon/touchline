@@ -639,6 +639,12 @@
         UI.save();
         setTimeout(() => UI.toast(`Save upgraded to the latest format (v${from} → v${FM.Save.VERSION})`, 3200), 400);
       }
+      if (FM.S.dataNote) {
+        // (a fix to the world's data was applied on opening: said once)
+        const note = FM.S.dataNote;
+        delete FM.S.dataNote;
+        setTimeout(() => UI.toast(note, 6000), 900);
+      }
       step = 'finishing the day that was in progress';
       FM.mark('load-ready');
       const left = FM.Season.resolveLive();

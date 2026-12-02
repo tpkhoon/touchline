@@ -3478,6 +3478,7 @@
   W.newWorld = function (opts) {
     FM.S = {
       version: FM.SAVE_VERSION,
+      dataVer: FM.DATA_VERSION,
       nextId: 1,
       year: opts.startYear || D.SEASON_START, // groundwork for saves that start in a past season
       day: 0,
