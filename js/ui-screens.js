@@ -128,7 +128,7 @@
       </div>
       ${cupPills(c)}
       <div class="card flat"><div class="row"><div class="h3 grow">Objectives</div>${C.form(row.form)}</div>${objs.map((o) => `<div class="row small" style="margin-top:8px"><span title="${o.ok ? 'Met' : 'Not met yet'}" aria-label="${o.ok ? 'Met' : 'Not met yet'}">${o.ok ? '✓' : '○'}</span><span class="grow">${esc(o.text)}</span><span class="dim">${esc(o.status)}</span></div>`).join('')}</div>
-      <div class="sec"><div class="h3">The Feed</div><span class="dim small">${s.news.filter((n) => !n.read).length ? `${s.news.filter((n) => !n.read).length} new · ` : ''}${s.news.length} stories</span>${s.news.some((n) => n.read && !UI.isOpenDecision(n)) ? `<button class="btn sm" style="margin-left:8px;flex:none" data-act="clearRead">Clear read</button>` : ''}</div>
+      <div class="sec"><div class="h3">The Feed</div><span class="dim small">${feedUnread(s) ? `${feedUnread(s)} unread · ` : ''}${U.plural(s.news.filter((n) => !n.quiet).length, 'story', 'stories')}</span>${s.news.some((n) => n.read && !UI.isOpenDecision(n)) ? `<button class="btn sm" style="margin-left:8px;flex:none" data-act="clearRead">Clear read</button>` : ''}</div>
       ${chips('feed', [
         ['club', 'My Club'],
         ['reply', waiting ? `Needs reply (${waiting})` : 'Needs reply'],
@@ -181,6 +181,10 @@
       out.push('competitions');
     return [...new Set(out)];
   };
+  // Unread items that show in the feed; quiet items never appear, so they never count
+  function feedUnread(s) {
+    return s.news.filter((n) => !n.read && !n.quiet).length;
+  }
   function feed() {
     const s = S(),
       f = UI.sub.feed,
