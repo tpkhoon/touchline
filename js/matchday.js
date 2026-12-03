@@ -608,7 +608,7 @@
         'batteryLow',
         1.1 + (60 - tired) / 20 + late * 0.4,
         'The legs went',
-        `Your players finished on ${Math.round(tired)}%${late ? ` and ${late} goal${late === 1 ? '' : 's'} went in after the 70th minute` : ''}${T.press === 'High Press' ? ': a high press is expensive' : ''}.`,
+        `Your starting eleven had ${Math.round(tired)}% energy left at the final whistle (a fresh player has 100%)${late ? `, and ${U.plural(late, 'goal')} went in after the 70th minute` : ''}${T.press === 'High Press' ? '. A high press is expensive' : ''}.`,
       );
 
     // width and style
