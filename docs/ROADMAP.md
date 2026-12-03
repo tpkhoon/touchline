@@ -1126,3 +1126,4 @@ Step 1 is done: the game installs to the home screen and plays offline (web app 
 - The hub shows a tappable banner when offers, press conferences or other decisions need a reply, which opens the Needs reply list.
 - The new-career screen keeps the league-by-league simulation list closed under "Customise the wider world" (the summary line still counts clubs by tier), and the load line says what the percentage means.
 - The new-career screen shows the starting points (my nation only, neighbours, region, major leagues) first, with the league-by-league list below them.
+- The new-career name step no longer shows an "M" in the avatar before a name is typed, and the preview line no longer escapes the name twice (an apostrophe showed as an entity).
