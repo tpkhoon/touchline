@@ -58,7 +58,16 @@ const ok = (cond, what) => {
   // a ground follows the division: the top flight keeps its capacity, a lower division holds it to what it fills
   {
     const lg = (t) => D.LEAGUES.find((l) => l.tier === t).id;
-    for (const h of [{ prof: 17, amb: 14 }, { loy: 17 }, { amb: 17, loy: 5 }, { temp: 3 }, { prof: 4 }, { amb: 17, loy: 12 }, { prof: 15 }, {}]) {
+    for (const h of [
+      { prof: 17, amb: 14 },
+      { loy: 17 },
+      { amb: 17, loy: 5 },
+      { temp: 3 },
+      { prof: 4 },
+      { amb: 17, loy: 12 },
+      { prof: 15 },
+      {},
+    ]) {
       const per = W.personality({ prof: 10, amb: 10, loy: 10, temp: 10, ...h });
       ok(!!W.PERSONALITY_DESC[per], `personality "${per}" has a description`);
     }
