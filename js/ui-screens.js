@@ -2026,7 +2026,7 @@
     const secOverview = `${statStrip(p, v, own)}
       ${FM.Season.isIcon(p) ? `<div style="margin-bottom:6px"><span class="trait" title="${esc(`${U.plural(p.career.spells.at(-1).apps, 'appearance')} for ${esc(CL(p.clubId).name)}`)}">Club icon</span></div>` : ''}
       ${v.traits.length || own ? `<div style="margin-bottom:8px">${(own ? p.traits : v.traits).map((t) => `<span class="trait" title="${esc(D.TRAITS[t].desc)}">${UI.ico(D.TRAITS[t].icon)} ${t}</span>`).join('')}${own ? `<span class="trait">${esc(p.personality)}</span>` : ''}</div>` : ''}
-      ${own && p.traits.length ? `<div class="small dim" style="margin:-2px 2px 12px">${p.traits.map((t) => D.TRAITS[t].desc).join(' ')}</div>` : ''}
+      ${own ? `<div class="small dim" style="margin:-2px 2px 12px">${[...p.traits.map((t) => `<div style="margin-top:4px"><b>${esc(t)}.</b> ${esc(D.TRAITS[t].desc)}</div>`), p.personality && FM.W.PERSONALITY_DESC[p.personality] ? `<div style="margin-top:4px"><b>${esc(p.personality)}.</b> ${esc(FM.W.PERSONALITY_DESC[p.personality])}</div>` : ''].join('')}</div>` : ''}
       ${report}
       ${p.totw ? `<div class="card"><div class="row small"><span class="grow">Team of the week</span><b>${p.totwY && p.totwY[0] === S().year ? p.totwY[1] : 0} this season · ${p.totw} career</b></div></div>` : ''}${
         p.form.length

@@ -370,6 +370,17 @@
     if (h.prof >= 15) return 'Professional';
     return 'Balanced';
   };
+  // What each personality means, shown on the player screen
+  W.PERSONALITY_DESC = {
+    'Model Professional': 'Trains hard, wants to climb, and keeps his standards up without being asked.',
+    'Loyal Servant': 'Attached to the club; slow to ask for a move and easy to keep happy.',
+    Mercenary: 'Ambitious and not tied to the club; his head turns when a bigger offer comes.',
+    Volatile: 'Short temper; more cards and more rows when things go badly.',
+    'Laid Back': 'Relaxed about training and discipline; his form can drift.',
+    Ambitious: 'Wants a bigger stage and will say so if the club stands still.',
+    Professional: 'Looks after himself and trains well; no drama.',
+    Balanced: 'No strong streak either way: average work rate, loyalty, ambition and temper.',
+  };
   W.moraleLabel = (m) =>
     m >= 85
       ? ['Superb', 'grin']
