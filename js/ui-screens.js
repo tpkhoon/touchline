@@ -128,6 +128,7 @@
       </div>
       ${cupPills(c)}
       <div class="card flat"><div class="row"><div class="h3 grow">Objectives</div>${C.form(row.form)}</div>${objs.map((o) => `<div class="row small" style="margin-top:8px"><span title="${o.ok ? 'Met' : 'Not met yet'}" aria-label="${o.ok ? 'Met' : 'Not met yet'}">${o.ok ? '✓' : '○'}</span><span class="grow">${esc(o.text)}</span><span class="dim">${esc(o.status)}</span></div>`).join('')}</div>
+      ${waiting && FM.Season.pendingText() && UI.sub.feed !== 'reply' ? `<button class="card flat" style="display:block;width:100%;text-align:left;border-color:var(--warn)" data-act="goReply"><span class="b">${esc(FM.Season.pendingText())}.</span> <span class="dim small">Tap to open them.</span></button>` : ''}
       <div class="sec"><div class="h3">The Feed</div><span class="dim small">${feedUnread(s) ? `${feedUnread(s)} unread · ` : ''}${U.plural(s.news.filter((n) => !n.quiet).length, 'story', 'stories')}</span>${s.news.some((n) => n.read && !UI.isOpenDecision(n)) ? `<button class="btn sm" style="margin-left:8px;flex:none" data-act="clearRead">Clear read</button>` : ''}</div>
       ${chips('feed', [
         ['club', 'My Club'],
@@ -145,6 +146,10 @@
     if (!st.length) return '';
     return `<div class="chips noswipe" style="margin-top:-2px">${st.map((x) => `<button class="chip" data-act="goCups" style="${x.text === 'Winners' ? 'border-color:var(--gold);color:var(--gold)' : x.alive === false ? 'opacity:.55' : ''}">${x.c.type === 'continental' ? UI.ico('star') : ''} <span title="${esc(UI.cname(x.c))}">${esc(UI.cshort(x.c, 20))}</span> · ${esc(x.text)}</button>`).join('')}</div>`;
   }
+  UI.acts.goReply = () => {
+    UI.sub.feed = 'reply';
+    UI.render();
+  };
   UI.acts.goCups = () => {
     UI.sub.league = 'cups';
     UI.go('league');

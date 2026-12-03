@@ -1123,3 +1123,4 @@ Step 1 is done: the game installs to the home screen and plays offline (web app 
 - The feed header counts only items you can see (quiet items no longer inflate "new"), reads "unread", and pluralises "1 story".
 - A player's traits and personality each get their own line on his screen, and "Balanced" and the other personalities now say what they mean.
 - The post-match "The legs went" line says it is the starting eleven's energy at the final whistle (a fresh player has 100%), and counts its goals with the plural helper.
+- The hub shows a tappable banner when offers, press conferences or other decisions need a reply, which opens the Needs reply list.
