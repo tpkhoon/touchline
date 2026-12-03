@@ -2174,6 +2174,21 @@
         if (el) el.textContent = pct != null ? `${text} ${pct}%` : text;
         setTimeout(resolve, 30);
       });
+    // A long job made in steps (a generator that yields { text, pct }): the screen is given a frame whenever a step has run for a moment,
+    // so the bar moves and a phone does not look frozen
+    const runSteps = async (gen, base) => {
+      let last = Date.now(),
+        r;
+      while (!(r = gen.next()).done) {
+        if (Date.now() - last > 120) {
+          const el = $('#ng-step');
+          if (el && r.value) el.textContent = `${base || r.value.text}${r.value.pct != null ? ` ${r.value.pct}%` : ''}`;
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          last = Date.now();
+        }
+      }
+      return r.value;
+    };
     setTimeout(async () => {
       const theme = (FM.S && FM.S.settings) || { theme: document.documentElement.dataset.theme || 'dark', speed: 1 };
       FM.S = null;
@@ -2210,7 +2225,7 @@
       }
       if (!built) {
         await step('Making every club and player: the longest step, a few minutes on a phone', 20);
-        W.newWorld({ ...W.REAL_RULES, sims });
+        await runSteps(W.newWorldSteps({ ...W.REAL_RULES, sims }));
       }
       await step('Taking charge of your club', 70);
       FM.S.settings = { ...theme, noLiveEdit: !NG.liveEdit };
@@ -2225,8 +2240,8 @@
       if (prepared)
         W.topUpFullSquads(); // (the leagues you play in full need the bigger squads)
       else {
-        W.seedHistory();
-        W.seedLegends();
+        await runSteps(W.seedHistorySteps());
+        await runSteps(W.seedLegendsSteps());
       }
       await step('Saving your career', 95);
       FM.Stories.welcome();

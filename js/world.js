@@ -1909,25 +1909,44 @@
   // A foreign nation counts a little less the more it dominates the mix (the share is raised to this power), so a squad draws from more
   // nationalities: eight to fifteen in a top flight, not five. The total foreign share is rescaled and does not change.
   const FOREIGN_FLATTEN = 0.75;
+  // (the weights of a mix depend only on the club's nation and reputation and the foreign factor: kept for the next pick, which a
+  // world makes for every player of a squad)
+  let emigrantCache = new WeakMap();
+  W.resetEmigrantCache = () => (emigrantCache = new WeakMap()); // (a world made after its definition changed a mix starts afresh)
   W.pickEmigrant = (club, mix, f) => {
-    const keys = Object.keys(mix),
-      w = new Array(keys.length);
-    let before = 0,
-      after = 0;
-    keys.forEach((k, i) => {
-      if (k === club.nat) return (w[i] = mix[k]);
-      const gap = club.rep - W.nationLeagueRep(k),
-        pull = gap > 8 ? 1 + Math.min(1.5, (gap - 8) / 30) * EMIGRANT_PULL : 1;
-      before += mix[k] * f;
-      after += Math.pow(mix[k], FOREIGN_FLATTEN) * f * pull;
-      w[i] = Math.pow(mix[k], FOREIGN_FLATTEN) * f * pull;
-    });
-    const scale = after ? before / after : 1;
-    keys.forEach((k, i) => {
-      if (k !== club.nat) w[i] *= scale;
-    });
-    const at = new Map(keys.map((k, i) => [k, i]));
-    return U.wpick(keys, (k) => w[at.get(k)]);
+    let per = emigrantCache.get(mix);
+    if (!per) emigrantCache.set(mix, (per = new Map()));
+    const ck = `${club.nat}|${club.rep}|${f}`;
+    let hit = per.get(ck);
+    if (!hit) {
+      const keys = Object.keys(mix),
+        w = new Array(keys.length);
+      let before = 0,
+        after = 0;
+      keys.forEach((k, i) => {
+        if (k === club.nat) return (w[i] = mix[k]);
+        const gap = club.rep - W.nationLeagueRep(k),
+          pull = gap > 8 ? 1 + Math.min(1.5, (gap - 8) / 30) * EMIGRANT_PULL : 1;
+        before += mix[k] * f;
+        after += Math.pow(mix[k], FOREIGN_FLATTEN) * f * pull;
+        w[i] = Math.pow(mix[k], FOREIGN_FLATTEN) * f * pull;
+      });
+      const scale = after ? before / after : 1;
+      keys.forEach((k, i) => {
+        if (k !== club.nat) w[i] *= scale;
+      });
+      hit = { keys, w, total: U.sum(w) };
+      if (per.size > 4000) per.clear();
+      per.set(ck, hit);
+    }
+    // (the same draw as U.wpick makes)
+    const { keys, w } = hit;
+    let t = hit.total * Math.random();
+    for (let i = 0; i < keys.length; i++) {
+      t -= w[i];
+      if (t <= 0) return keys[i];
+    }
+    return keys[keys.length - 1];
   };
   W.natFor = function (club, ctx) {
     let mix = club.comp && D.NAT_MIX[club.comp];
@@ -3486,7 +3505,10 @@
     return club;
   };
 
-  W.newWorld = function (opts) {
+  // A new world, made in steps: each `yield` is a place to let the screen draw (a { text, pct } for the loading screen). W.newWorld
+  // runs them all at once, for the tools and the tests.
+  W.newWorldSteps = function* (opts) {
+    W.resetEmigrantCache();
     FM.S = {
       version: FM.SAVE_VERSION,
       dataVer: FM.DATA_VERSION,
@@ -3569,7 +3591,12 @@
     S.comps.ICC = FM.Cups.newIc();
 
     const mkClub = W.mkClub;
-    D.LEAGUES.forEach((l) => D[l.clubs].forEach((r) => mkClub(r, l.id, l.nat, simOf(l))));
+    const nLeagues = D.LEAGUES.length;
+    let li = 0;
+    for (const l of D.LEAGUES) {
+      for (const r of D[l.clubs]) mkClub(r, l.id, l.nat, simOf(l));
+      yield { text: 'Making every club and player', pct: Math.round((++li / nLeagues) * 100) };
+    }
     D.RIVALS.forEach(([a, b, name]) => {
       if (!S.clubs['c_' + a] || !S.clubs['c_' + b]) return;
       S.clubs['c_' + a].rival = 'c_' + b;
@@ -3614,6 +3641,7 @@
     for (const id in S.players) W.assignYouth(S.players[id], S.players[id].clubId); // where each grew up and who trained him
     FM.Contracts.seedWorld();
     W.leagues().forEach(W.setupSeasonFixtures);
+    yield { text: 'Setting up the national teams and cups', pct: null };
     FM.Intl.setup();
     FM.Cups.setupSeason(null);
     S.calendar = W.buildCalendar();
@@ -3635,11 +3663,25 @@
     W.fillNationPools(); // (small nations have a pool abroad to pick a national team from)
     if (FM.Reg && FM.Reg.repairWorld) FM.Reg.repairWorld(); // (a club over its league's foreign-player limits swaps the excess)
     W.seedNatTargets();
-    for (const id in S.players) W.backfillHistory(S.players[id]); // a career of seasons behind each player
+    {
+      const ids = Object.keys(S.players);
+      for (let i = 0; i < ids.length; i++) {
+        W.backfillHistory(S.players[ids[i]]); // a career of seasons behind each player
+        if (i % 1500 === 1499)
+          yield { text: 'Writing the careers of the players', pct: Math.round((i / ids.length) * 100) };
+      }
+    }
     for (const id in S.players) S.players[id].value = W.value(S.players[id]); // priced with their final club and contract
     FM.Youth.assignAll(); // U21 and U18 squads from the start
     FM.Transfers.seedLoans(); // lower-division clubs start with players on loan from the better clubs
     return S;
+  };
+  // (every step at once)
+  W.newWorld = function (opts) {
+    const it = W.newWorldSteps(opts);
+    let r;
+    while (!(r = it.next()).done);
+    return r.value;
   };
 
   // Attach the human manager to a club
@@ -3965,7 +4007,7 @@
   // country (or heritage), two of them forwards so the club has a scorer to beat. Their stories come from the club's past
   // (W.seedHistory, run first): the captain of a title side only where the club won a title, with that year; the record
   // scorer with his real total; the man who scored the goal that kept the club up in a year it did stay up.
-  W.seedLegends = function () {
+  W.seedLegendsSteps = function* () {
     const S = FM.S,
       now = S.year;
     // what the archive says about each club: the years of its league titles and cups, and the years it went down
@@ -3977,8 +4019,10 @@
       for (const k in e.cups || {}) (cupWon[e.cups[k].winner] = cupWon[e.cups[k].winner] || []).push(e.year);
       for (const id of e.relegated || []) (down[id] = down[id] || []).push(e.year);
     }
+    const inLeague = {}; // (the clubs of each league, found once: the story of every club looks for a rival in its own)
+    for (const x of Object.values(S.clubs)) if (x.sim !== 'nation') (inLeague[x.comp] ||= []).push(x);
     const near = (c) => {
-      const rivals = Object.values(S.clubs).filter((x) => x.comp === c.comp && x.id !== c.id && x.sim !== 'nation');
+      const rivals = (inLeague[c.comp] || []).filter((x) => x.id !== c.id);
       return rivals.length ? U.pick(rivals).name : 'the old rivals';
     };
     // [needs, text]: a story with details from the club's real past
@@ -4014,9 +4058,10 @@
     const used = {}; // (each plain line is used once in a nation before any is used twice: FM.Lore.plain)
     const story = (kind, c, y, i) => (FM.Lore ? FM.Lore.story(kind, c, y, used, i, near) : U.pick(stories[kind])(c, y));
     const plain = (c, y, g, i) => (FM.Lore ? FM.Lore.plain(c, y, g, used, i) : U.pick(stories.plain)(c, y, g));
-    Object.values(S.clubs)
-      .filter((c) => c.comp && c.sim !== 'nation')
-      .forEach((c) => {
+    const legendClubs = Object.values(S.clubs).filter((c) => c.comp && c.sim !== 'nation');
+    let done = 0;
+    for (const c of legendClubs) {
+      {
         const first = Math.max(c.founded || 1950, 1950),
           pool = c.policy && D.NAME_POOLS[c.policy.heritage];
         const poss = ['ST', 'W', 'ST', 'AM', 'CM', 'CB', 'GK', 'CM', 'FB'];
@@ -4064,9 +4109,18 @@
           rec.note = `Club record goalscorer with ${U.plural(rec.goals, 'goal')}`;
         }
         c.legends.sort((a, b) => b.apps - a.apps);
-      });
+      }
+      if (++done % 100 === 0)
+        yield { text: 'Giving every club its legends', pct: Math.round((done / legendClubs.length) * 90) };
+    }
+    yield { text: 'Giving every club its legends', pct: 90 };
     // the rest of the world's lore: older glory, club details, rivalries, competitions, the people (FM.Lore)
     if (FM.Lore) FM.Lore.seed({ fresh: true });
+  };
+  // (every step at once)
+  W.seedLegends = function () {
+    const it = W.seedLegendsSteps();
+    while (!it.next().done);
   };
 
   // A nickname that names a colour must be one of the club's colours (a real club's "Canaries" do not fit a red and blue
@@ -4139,7 +4193,7 @@
   // country are ranked by where their path stood then, the best filling the top division, the next the second and so on, with the
   // present league structure as the ending (the last few seasons keep today's divisions), so clubs go up and down, a fallen giant
   // has titles from the years it stood high, and a club cannot win before it was founded. A champion tends to win again (a dynasty).
-  W.seedHistory = function (years = 30) {
+  W.seedHistorySteps = function* (years = 30) {
     const S = FM.S;
     // (a world with past seasons of its own has no generated ones, unless its definition asks for the years before to be made up)
     if (S.archive.length && !(S.histFill && S.archive.every((e) => e.imported))) return 0;
@@ -4208,6 +4262,7 @@
       }
       for (const id in by) by[id] = by[id].filter(here);
       chain[ago] = by;
+      yield { text: 'Writing the history', pct: Math.round((ago / CHAIN) * 50) };
     }
     // who stood in which division in a season (year `ago` seasons back): a map from division id to its clubs
     const season = (year) => {
@@ -4331,11 +4386,19 @@
         win.pastTitles[g.id] = (win.pastTitles[g.id] || 0) + 1;
       }
       out.push(entry);
+      yield { text: 'Writing the history', pct: 50 + Math.round(((years - i + 1) / years) * 50) };
     }
     S.archive = out.concat(S.archive).sort((a, b) => a.year - b.year);
     // (the youth tournaments' past editions: the nations' youth honours)
     if (out.length && FM.YouthComps) FM.YouthComps.seedPast();
     return out.length;
+  };
+  // (every step at once)
+  W.seedHistory = function (years) {
+    const it = W.seedHistorySteps(years);
+    let r;
+    while (!(r = it.next()).done);
+    return r.value;
   };
 
   // ---------------- Compact save format ----------------
