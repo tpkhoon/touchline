@@ -1125,3 +1125,4 @@ Step 1 is done: the game installs to the home screen and plays offline (web app 
 - The post-match "The legs went" line says it is the starting eleven's energy at the final whistle (a fresh player has 100%), and counts its goals with the plural helper.
 - The hub shows a tappable banner when offers, press conferences or other decisions need a reply, which opens the Needs reply list.
 - The new-career screen keeps the league-by-league simulation list closed under "Customise the wider world" (the summary line still counts clubs by tier), and the load line says what the percentage means.
+- The new-career screen shows the starting points (my nation only, neighbours, region, major leagues) first, with the league-by-league list below them.
