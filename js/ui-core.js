@@ -1353,7 +1353,7 @@
       detailed = D.LEAGUES.filter((l) => simOfLeague(l, locked) !== 'minimal').length;
     return detailed
       ? ''
-      : ' Every league is set to Minimal, so nothing is played in detail until you take a job; the league of your first club then becomes fully simulated, and its season starts from the scores played so far. Choose some detail under "The wider world" if you want to watch a league while you wait.';
+      : ' Every league is set to Minimal, so nothing is played in detail until you take a job; the league of your first club then becomes fully simulated, and its season starts from the scores played so far. Choose some detail under "Customise the wider world" if you want to watch a league while you wait.';
   };
   UI.simSetup = function () {
     const locked = lockedLeagues();
@@ -1888,7 +1888,7 @@
         })()}
         ${UI.dbCard()}
         ${UI.simSetup()}
-        <details style="margin-top:16px"><summary class="tiny" style="color:#6f7f96;cursor:pointer">The wider world</summary><div class="tiny" style="color:#6f7f96;margin-top:8px;line-height:1.5">${U.plural(D.facts().clubs, 'club')} in ${U.plural(D.facts().leagues, 'league')} across ${U.plural(D.facts().nations, 'nation')}, in three simulation tiers. Full: ${tierList('full')} — every match in the engine. Light: ${tierList('light')} — every fixture played by a fast statistical model (your own league, and the leagues just above and below it, always play in the full engine). Minimal: ${tierList('minimal')} — scores only, squads for scouting. ${D.facts().continentalCups} continental cups, feed a World Club Championship, and ${D.facts().domesticCups} domestic cups run alongside them. National teams play qualifiers and friendlies in two double-header breaks, with the World Championship every four years and continental championships in between.</div></details>
+        <details style="margin-top:16px"><summary class="tiny" style="color:#6f7f96;cursor:pointer">What is in the world</summary><div class="tiny" style="color:#6f7f96;margin-top:8px;line-height:1.5">${U.plural(D.facts().clubs, 'club')} in ${U.plural(D.facts().leagues, 'league')} across ${U.plural(D.facts().nations, 'nation')}, in three simulation tiers. Full: ${tierList('full')} — every match in the engine. Light: ${tierList('light')} — every fixture played by a fast statistical model (your own league, and the leagues just above and below it, always play in the full engine). Minimal: ${tierList('minimal')} — scores only, squads for scouting. ${D.facts().continentalCups} continental cups, feed a World Club Championship, and ${D.facts().domesticCups} domestic cups run alongside them. National teams play qualifiers and friendlies in two double-header breaks, with the World Championship every four years and continental championships in between.</div></details>
         ${NG.club === 'none' ? `<div class="small" style="color:#c8ff3d;margin-top:14px;line-height:1.5">You start out of work, with a modest reputation. Clubs in your range will make offers over the first weeks — the struggling ones first.${noClubWorldNote()}</div>` : ''}
         <div class="actions ng-foot"><button class="btn sm" data-act="ngBack" aria-label="Back">←</button><button class="btn sm pri grow" data-act="ngStart">${NG.club === 'none' ? 'Start career — no club yet' : 'Start career'}</button></div>`;
     }
