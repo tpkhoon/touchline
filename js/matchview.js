@@ -151,7 +151,7 @@
       ${MV.reminders(fx, xi.filter(Boolean), nt)}
       ${MV.oppCard(fx)}
       ${MV.talkCard(fx)}
-      <div class="sh-foot"><button class="btn pri block" data-act="kickoff">▶ Watch live</button><button class="btn block" data-act="instant">Instant</button></div>`,
+      <div class="sh-foot"><button class="btn pri block" data-act="kickoff">▶︎ Watch live</button><button class="btn block" data-act="instant">Instant</button></div>`,
       { title: fx.po || (FM.S.comps[fx.comp] ? UI.cname(FM.S.comps[fx.comp]) : 'International') },
     );
   };

@@ -1205,7 +1205,7 @@
       <div class="logo">TOUCH<br>LINE<span>.</span></div>
       <div class="tag">${esc(D.HOOK)}</div>
       <div class="actions">
-        ${cont ? `<button class="btn pri block" data-act="continue" data-n="${cont.n}">▶ Continue: ${esc(cont.m.label || cont.m.club.name)} · ${cont.m.year}</button>` : ''}
+        ${cont ? `<button class="btn pri block" data-act="continue" data-n="${cont.n}">▶︎ Continue: ${esc(cont.m.label || cont.m.club.name)} · ${cont.m.year}</button>` : ''}
         ${cont ? '<button class="btn block" data-act="loadPick">Load a save</button>' : ''}
         <button class="btn ${cont ? '' : 'pri'} block" data-act="newCareer">＋ New career</button>
         <button class="btn block" style="background:transparent;border-color:#243042;color:#9fb0c5" data-act="edOpenTitle">World editor</button>
@@ -2166,7 +2166,7 @@
   };
   UI.acts.ngStart = () => {
     $('#app').innerHTML =
-      `<div class="title"><div class="logo" style="font-size:40px">Building<br>your world<span>…</span></div><div class="tag">Generating clubs, players, personalities and scouting networks. This takes a little while on a phone.</div><div class="buildbar" aria-hidden="true"><i></i></div><div class="small" id="ng-step" role="status" aria-live="polite" style="color:#e6edf6;margin-top:14px">Starting…</div><div class="tiny" style="color:#9fb0c5;margin-top:18px;line-height:1.6;max-width:300px;margin-left:auto;margin-right:auto;text-align:left"><b style="color:#e6edf6">While you wait</b><br>${U.pick(['Continue plays forward until something needs you: nothing slips past.', 'Stars are measured against your own league: three and a half is a typical starter there.', 'Young players grow with minutes; a talented teenager on the bench stalls.', 'Every signing needs a registration place under your league rules.', 'A tired side concedes late goals: rotate before a run of games.'])}</div></div>`;
+      `<div class="title"><div class="logo" style="font-size:40px">Building<br>your world<span>…</span></div><div class="tag">Generating clubs, players, personalities and scouting networks. This takes a little while on a phone.</div><div class="buildbar" aria-hidden="true"><i></i></div><div class="small" id="ng-step" role="status" aria-live="polite" style="color:#e6edf6;margin-top:14px">Starting…</div><div class="tiny" style="color:#9fb0c5;margin-top:18px;line-height:1.6;max-width:300px"><b style="color:#e6edf6">While you wait</b><br>${U.pick(['Continue plays forward until something needs you: nothing slips past.', 'Stars are measured against your own league: three and a half is a typical starter there.', 'Young players grow with minutes; a talented teenager on the bench stalls.', 'Every signing needs a registration place under your league rules.', 'A tired side concedes late goals: rotate before a run of games.'])}</div></div>`;
     // (the step shown under the bar: named before it starts and the screen given a frame to paint it, so a long step is not a frozen page)
     const step = (text, pct) =>
       new Promise((resolve) => {

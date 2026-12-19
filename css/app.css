@@ -2641,7 +2641,7 @@ details.cupfold:not([open]) > summary > .row::after {
 .buildbar {
   width: 220px;
   height: 4px;
-  margin: 22px auto 0;
+  margin: 22px 0 0; /* left-aligned with the heading and the step line under it */
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.14);
   overflow: hidden;

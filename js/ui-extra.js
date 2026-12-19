@@ -1784,7 +1784,7 @@
       op = m.sides[1 - us];
     if (t === 'shots')
       body.innerHTML = `<div class="card"><div class="h3">The match in numbers</div>${MV.matchBars(m)}</div>
-      <div class="card"><div class="h3">Shot map</div><div class="tiny dim">Circle size = xG · filled = goal · ringed = on target · faded = off target / blocked</div>${MV.shotMap(m)}<div class="row tiny" style="justify-content:space-between;margin-top:6px"><span style="color:${colOf(op)}">◀ ${esc(op.club.name)} attack</span><span style="color:${colOf(me)}">${esc(me.club.name)} attack ▶</span></div></div>
+      <div class="card"><div class="h3">Shot map</div><div class="tiny dim">Circle size = xG · filled = goal · ringed = on target · faded = off target / blocked</div>${MV.shotMap(m)}<div class="row tiny" style="justify-content:space-between;margin-top:6px"><span style="color:${colOf(op)}">◀ ${esc(op.club.name)} attack</span><span style="color:${colOf(me)}">${esc(me.club.name)} attack ▶︎</span></div></div>
       <div class="card"><div class="h3">xG timeline</div><div class="tiny dim">Each step is a shot; a ring is a goal; a red mark a sending-off; ▾ a substitution</div>${MV.xgTimeline(m)}</div>
       <div class="card"><div class="h3">Who was threatening</div><div class="tiny dim">${esc(m.sides[0].club.name)} above the line, ${esc(m.sides[1].club.name)} below: how dangerous each side was, minute by minute</div>${MV.momentumChart(m)}</div>
       <div class="card"><div class="h3">Shooters</div>${MV.shooters(m)}</div>

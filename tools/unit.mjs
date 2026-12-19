@@ -1125,6 +1125,33 @@ eq(U.theName('Dorrez Derby'), 'the Dorrez Derby', 'a derby name without an artic
 eq(U.theName('The Old Firm'), 'the Old Firm', 'a derby name with its article is not given a second');
 eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case article is kept once');
 
+// ---- scouting: an attribute range always holds the truth, narrows with knowledge, and is not centred on it ----
+{
+  const hadS = FM.S;
+  FM.S = { user: { reports: {} } };
+  let inside = true,
+    centred = 0,
+    total = 0,
+    narrower = true;
+  for (let i = 0; i < 400; i++) {
+    const p = { id: 'p' + i, attrs: { pace: 4 + (i % 14) } };
+    const wide = FM.Scouting.attrRange(p, 'pace', 40),
+      narrow = FM.Scouting.attrRange(p, 'pace', 85),
+      val = p.attrs.pace;
+    if (val < wide[0] || val > wide[1]) inside = false;
+    if (narrow && (val < narrow[0] || val > narrow[1])) inside = false;
+    if (narrow && narrow[1] - narrow[0] > wide[1] - wide[0]) narrower = false;
+    total++;
+    if (wide[0] + wide[1] === 2 * val) centred++;
+    eq(FM.Scouting.attrRange(p, 'pace', 40), wide, 'the same read gives the same range every time');
+  }
+  ok(inside, 'an attribute range always holds the true value');
+  ok(narrower, 'a range narrows as knowledge grows');
+  ok(centred < total * 0.5, `the middle of a range is not usually the true value (${centred} of ${total} were)`);
+  eq(FM.Scouting.attrRange({ id: 'x', attrs: { pace: 10 } }, 'pace', 100), null, 'a fully known player has no range');
+  FM.S = hadS;
+}
+
 console.log(
   fails.length ? `FAIL (${fails.length} of ${n})\n - ${fails.join('\n - ')}` : `Unit tests: ${n} checks passed.`,
 );

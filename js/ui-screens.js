@@ -69,12 +69,12 @@
           ? s.comps[opp.comp].table[opp.id].form
           : [];
       hero = `<div class="hero" style="--c1:${U.heroShade(me.colors[0])};--c2:${U.heroShade(derby ? '#7a0010' : opp.colors[0])}">
-        <div class="row"><span class="tag">${cal.dn != null ? W.dateText(cal.dn) + ' · ' : ''}${fx.po ? esc(fx.po) + ' · ' : cal.type === 'league' ? `${FM.Season.matchdayLabel(cal)} · ` : ''}${esc(compName)}</span><span class="grow"></span>${derby ? `<span class="pill" style="background:#fff;color:#b00020;border:0">${esc(me.derby)}</span>` : ''}</div>
+        <div class="row"><span class="tag">${cal.dn != null ? W.dateText(cal.dn) + ' · ' : ''}${fx.po && fx.po !== compName ? esc(fx.po) + ' · ' : cal.type === 'league' ? `${FM.Season.matchdayLabel(cal)} · ` : ''}${esc(compName)}</span><span class="grow"></span>${derby ? `<span class="pill" style="background:#fff;color:#b00020;border:0">${esc(me.derby)}</span>` : ''}</div>
         <div class="vs"><div class="side">${UI.C.crest(TM(fx.h), 54)}<span>${esc(TM(fx.h).name)}</span></div><div class="mid">VS<div class="tiny" style="font-family:var(--font);font-weight:700;opacity:.8">${fx.neutral ? 'NEUTRAL' : home ? 'HOME' : 'AWAY'}</div></div><div class="side">${UI.C.crest(TM(fx.a), 54)}<span>${esc(TM(fx.a).name)}</span></div></div>
         ${aggNote ? `<div class="small center b" style="margin:-4px 0 10px;opacity:.9">${esc(aggNote)}</div>` : ''}
         <div class="row small" style="margin-bottom:${lastLine ? 4 : 12}px;opacity:.9"><span>Win chance ${Math.round(pw * 100)}%</span><span class="grow"></span><span>Their form</span>${C.form(oppForm)}</div>
         ${lastLine ? `<div class="tiny" style="margin-bottom:12px;opacity:.8;text-align:right">${esc(lastLine)}</div>` : ''}
-        <div class="row" style="gap:8px"><button class="play grow" data-act="preview">▶ MATCHDAY</button><button class="play sec" style="flex:none;width:auto;padding:14px 16px" data-act="simDaysAsk">Skip days</button></div></div>`;
+        <div class="row" style="gap:8px"><button class="play grow" data-act="preview">▶︎ MATCHDAY</button><button class="play sec" style="flex:none;width:auto;padding:14px 16px" data-act="simDaysAsk">Skip days</button></div></div>`;
     } else if (cal) {
       const others = FM.Season.dayFixtures();
       const away =
@@ -110,7 +110,7 @@
         cal.type === 'tourn'
           ? `${(s.tourns || []).map((t) => t.name).join(' · ') || 'The summer tournaments'} — ${others.length} match${others.length === 1 ? '' : 'es'} today.`
           : what;
-      hero = `<div class="hero" style="--c1:#1b2533;--c2:#0c1118"><div class="tag">${cal.type === 'playoff' ? 'Playoffs' : cal.type === 'intl' ? 'International break' : cal.type === 'tourn' ? 'Summer tournament' : cal.type === 'cup' ? (cal.super ? 'Super Cups' : cal.world ? 'World Club Championship' : cal.stage ? 'Continental night' : 'Cup day') : 'Matchday'}</div><div class="h2" style="margin:10px 0 14px">No match for ${esc(c.name)} today</div><div class="small" style="opacity:.8;margin-bottom:12px">${esc(what2)}</div><div class="row" style="gap:8px"><button class="play grow" data-act="skipToMatch">Continue ▶</button></div><div class="row" style="gap:8px;margin-top:8px"><button class="play grow sec" data-act="advance">One day</button><button class="play grow sec" data-act="simDaysAsk">Skip some days</button></div></div>`;
+      hero = `<div class="hero" style="--c1:#1b2533;--c2:#0c1118"><div class="tag">${cal.type === 'playoff' ? 'Playoffs' : cal.type === 'intl' ? 'International break' : cal.type === 'tourn' ? 'Summer tournament' : cal.type === 'cup' ? (cal.super ? 'Super Cups' : cal.world ? 'World Club Championship' : cal.stage ? 'Continental night' : 'Cup day') : 'Matchday'}</div><div class="h2" style="margin:10px 0 14px">No match for ${esc(c.name)} today</div><div class="small" style="opacity:.8;margin-bottom:12px">${esc(what2)}</div><div class="row" style="gap:8px"><button class="play grow" data-act="skipToMatch">Continue ▶︎</button></div><div class="row" style="gap:8px;margin-top:8px"><button class="play grow sec" data-act="advance">One day</button><button class="play grow sec" data-act="simDaysAsk">Skip some days</button></div></div>`;
     }
     const row = s.comps[c.comp].table[c.id];
     const pos = W.position(c.id);
@@ -523,7 +523,7 @@
     if (!S().settings.confirmSim) return UI.acts.skipToMatchGo();
     UI.sheet(
       `<div class="small" style="line-height:1.5">Skip through the days until your next match. It stops for a decision in the feed, a transfer window opening or closing, deadline day or a job offer, and you can stop it yourself while it runs.</div>
-      <div class="actions" style="margin-top:14px"><button class="btn pri block" data-act="skipToMatchGo">▶ Start skipping</button></div>`,
+      <div class="actions" style="margin-top:14px"><button class="btn pri block" data-act="skipToMatchGo">▶︎ Start skipping</button></div>`,
       { title: 'Skip to your next match?' },
     );
   };
@@ -592,7 +592,7 @@
       <div class="row" style="gap:8px;margin-bottom:12px"><input type="number" id="sim-days" min="1" max="120" value="${sel.u ? '' : +sel.n || 7}" placeholder="days" inputmode="numeric" style="width:90px" data-input="simType"><span class="dim small grow">days (1 to 120)</span></div>
       <div class="card flat" id="simPlan" style="margin-bottom:10px"><div class="small b">${simPlan()}</div><div class="tiny dim" style="margin-top:4px">Nothing happens until you press Start.</div></div>
       <div class="row" style="margin-bottom:12px;gap:10px"><div class="grow"><div class="small b">Sim without stopping</div><div class="tiny dim" style="line-height:1.5">Your staff answer offers for players, press questions and meetings, and the sim does not stop for transfer windows or deadline day. It still stops for a sacking or the end. Out of work, it does not stop for job offers either: they wait in your inbox until they run out.</div></div><button class="btn sm ${S().settings && S().settings.simAuto ? 'pri' : ''}" data-act="simAuto">${S().settings && S().settings.simAuto ? 'On' : 'Off'}</button></div>
-      <button class="btn pri block" data-act="simGo">▶ Start simming</button>`;
+      <button class="btn pri block" data-act="simGo">▶︎ Start simming</button>`;
   };
   UI.acts.simDaysAsk = () => {
     UI._simSel = (S().settings && S().settings.simLast) || { n: 7 }; // (the choice made last time)
@@ -826,7 +826,7 @@
     };
     return `<div class="hero" style="--c1:${U.heroShade(un.reason === 'sacked' && fresh ? '#5b0b12' : '#1b2533')};--c2:#0c1118"><div class="tag">${un.reason === 'sacked' && fresh ? 'Breaking' : nt ? 'National team job' : 'Out of work'}</div><div class="h1" style="margin:10px 0">${title}</div><div class="small" style="opacity:.85">${line}</div>
         <div class="small" style="opacity:.75;margin-top:8px">Reputation ${U.repText(u.rep)} · ${esc(u.badges)} licence${u.nation && s.nteams && s.nteams[u.nation] ? ` · ${esc(s.nteams[u.nation].name)} manager` : ''}</div>
-        <div class="row" style="gap:8px;margin-top:14px">${fx ? '<button class="play grow" data-act="preview">▶ MATCHDAY</button>' : '<button class="play grow" data-act="advance">Advance ▶</button><button class="play grow" style="background:rgba(255,255,255,.14);color:#fff" data-act="skipToMatch">Wait for an offer</button>'}${'<button class="play sec" style="flex:none;width:auto;padding:14px 16px" data-act="simDaysAsk">Skip days</button>'}</div></div>
+        <div class="row" style="gap:8px;margin-top:14px">${fx ? '<button class="play grow" data-act="preview">▶︎ MATCHDAY</button>' : '<button class="play grow" data-act="advance">Advance ▶︎</button><button class="play grow" style="background:rgba(255,255,255,.14);color:#fff" data-act="skipToMatch">Wait for an offer</button>'}${'<button class="play sec" style="flex:none;width:auto;padding:14px 16px" data-act="simDaysAsk">Skip days</button>'}</div></div>
       <div class="sec"><div class="h3">${nt ? 'Club offers' : 'Job offers'}</div><span class="dim small">${offers.length ? `${offers.length} on the table` : ''}</span></div>
       ${offers.map(card).join('') || '<div class="empty">No offers right now. Keep waiting — clubs in your range will call.</div>'}
       ${UI.jobBoardHtml()}
@@ -1965,7 +1965,9 @@
         ...(own ? [] : [['you', 'Your level']]),
       ]
         .map(([m, l]) => `<button class="${mode === m ? 'on' : ''}" data-act="attrMode" data-v="${m}">${l}</button>`)
-        .join('')}</div>`;
+        .join(
+          '',
+        )}</div>${unc ? `<div class="tiny dim" style="margin-bottom:4px">Each figure is a range: ${Math.round(v.k)}% known. It narrows with more viewings and a better scout, and the middle of it is not the answer.</div>` : ''}`;
       return (
         toggle +
         Object.entries(p.pos === 'GK' ? D.ATTR_GROUPS_GK : D.ATTR_GROUPS)
@@ -1980,7 +1982,8 @@
                       return `<div class="attr ${rel(k)}"><span class="muted">${D.ATTR_LABEL[k]}</span><span class="v" style="font-size:12px;${w.cls ? `color:var(--${w.cls})` : ''}">${w.word}</span></div>`;
                   }
                   const val = Math.round(p.attrs[k]);
-                  const shown = unc ? `${Math.max(1, val - unc)}–${Math.min(20, val + unc)}` : val;
+                  const rg = unc ? FM.Scouting.attrRange(p, k, v.k) : null,
+                    shown = rg ? `${rg[0]}–${rg[1]}` : val;
                   return `<div class="attr ${rel(k)}"><span class="muted">${D.ATTR_LABEL[k]}</span><span class="v ${unc ? '' : C.vcls(val)}">${shown}</span></div>`;
                 })
                 .join('')}</div>`,
@@ -3366,7 +3369,7 @@
       const where =
         r.comp.type === 'league'
           ? ''
-          : `${esc(UI.cname(r.comp))}${f.po ? ' · ' + esc(f.po) : f.group ? ' · Group' : ''} · `;
+          : `${esc(UI.cname(r.comp))}${f.po && f.po !== UI.cname(r.comp) ? ' · ' + esc(f.po) : f.group ? ' · Group' : ''} · `;
       return `<div class="row small tap" style="padding:8px 0;border-top:1px solid var(--line);gap:8px" ${res ? `data-act="matchReport" data-id="${f.id}"` : `data-act="clubView" data-id="${opp.id}"`}>${left}${C.crest(opp, 22)}<div class="grow" style="min-width:0"><div class="b ellip">${home ? 'v' : 'at'} ${esc(opp.name)}${c.rival === opp.id ? '' : ''}</div><div class="tiny dim ellip">${where}${home ? 'Home' : f.neutral ? 'Neutral' : 'Away'}${r.load >= 4 ? ` · <span style="color:var(--warn)">${U.plural(r.load, 'game')} in 14 days</span>` : ''}</div></div>${res ? `<span class="b" style="color:var(--${out[1]})">${out[0]} ${home ? res.hg : res.ag}–${home ? res.ag : res.hg}</span>` : restPill(r)}</div>`;
     };
     let month = '';

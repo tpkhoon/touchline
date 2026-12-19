@@ -642,6 +642,19 @@
   };
 
   const club0Id = () => FM.S.user.clubId;
+  // One attribute as a range for a player you do not know fully: as wide as what is still unknown, and always holding the true value, but
+  // placed off-centre by a steady amount per player, attribute and scout's read, so the middle of the range is not the answer.
+  Sc.attrRange = function (p, key, k) {
+    const half = Math.round((1 - k / 100) * 6);
+    if (!half) return null;
+    const val = Math.round(p.attrs[key]),
+      rep = FM.S.user.reports[p.id],
+      str = `${p.id}:${key}:${rep ? Math.round(rep.err * 1000) : 0}`;
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+    const off = Math.round((((h >>> 0) / 4294967295) * 2 - 1) * half * 0.8);
+    return [Math.max(1, val - half + off), Math.min(20, val + half + off)];
+  };
   Sc.view = function (p) {
     const S = FM.S,
       u = S.user,

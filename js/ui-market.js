@@ -273,7 +273,7 @@
           .join('')
       : '<div class="small dim" style="padding:8px 0">09:00. Phones are ringing. Step through the day hour by hour.</div>';
     const html = `<div class="row"><div class="h2 grow">${next ? `${String(next).padStart(2, '0')}:00` : 'Window shut'}</div><span class="tiny dim">Budget ${U.money(W.userClub().budget)}</span></div>
-      <div class="row" style="gap:8px;margin:10px 0">${next ? `<button class="btn pri grow" data-act="ddNext">Next hour ▶</button><button class="btn grow" data-act="ddAll">To 23:00</button>` : '<button class="btn grow" data-act="closeSheet">Done</button>'}</div>
+      <div class="row" style="gap:8px;margin:10px 0">${next ? `<button class="btn pri grow" data-act="ddNext">Next hour ▶︎</button><button class="btn grow" data-act="ddAll">To 23:00</button>` : '<button class="btn grow" data-act="closeSheet">Done</button>'}</div>
       <div class="row" style="gap:8px;margin-bottom:6px"><button class="btn sm grow" data-act="ddGo" data-v="market">Transfer Centre</button><button class="btn sm grow" data-act="ddGo" data-v="reply">Bids to answer</button></div>
       <div class="card flat" style="padding:2px 12px;max-height:55vh;overflow:auto">${log}</div>`;
     if (document.querySelector('.sheet-wrap .dd-sheet')) UI.refreshSheet(`<div class="dd-sheet">${html}</div>`);
