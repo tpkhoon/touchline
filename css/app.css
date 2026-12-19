@@ -1971,10 +1971,14 @@ table.t tr.zone-down td:first-child {
   font-size: 12px;
   color: #d9ffe0;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
-  white-space: nowrap;
-  max-width: 74px; /* a long role (Advanced Playmaker) is cut with an ellipsis, not run into the next player's */
+  max-width: 74px; /* a long role (Advanced Playmaker) wraps to a second line, then is cut, never run into the next player's */
+  line-height: 1.1;
+  text-align: center;
   overflow: hidden;
-  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 .slot-dot.sel .d {
   outline: 3px solid var(--acc);

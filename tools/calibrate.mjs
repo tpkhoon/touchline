@@ -38,6 +38,13 @@ const lg = {
   d: 0,
   a: 0,
   nil: 0,
+  oneNil: 0, // 1-0 either way
+  oneOne: 0,
+  twoOne: 0, // 2-1 either way
+  fourPlus: 0, // four goals or more
+  lateGoals: 0, // after the 75th minute (stoppage time included)
+  htTrail: 0, // matches with one side ahead at half-time
+  htComeback: 0, // the side behind at half-time won
   shots: 0,
   sot: 0,
   xg: 0,
@@ -74,6 +81,28 @@ Sea.apply = function (fx, m) {
     lg.n++;
     lg.goals += g;
     lg.nil += g === 0 ? 1 : 0;
+    const hi = Math.max(res.hg, res.ag),
+      lo = Math.min(res.hg, res.ag);
+    if (hi === 1 && lo === 0) lg.oneNil++;
+    if (hi === 1 && lo === 1) lg.oneOne++;
+    if (hi === 2 && lo === 1) lg.twoOne++;
+    if (g >= 4) lg.fourPlus++;
+    {
+      // the score at half-time from the goal minutes (a goal in first-half stoppage time reads as the 45th)
+      const mins = (e) => parseInt(String(e.min || '0'), 10) || 0,
+        ht = [0, 0];
+      for (const e of m.events)
+        if (e.k === 'goal') {
+          if (mins(e) <= 45) ht[e.side]++;
+          if (mins(e) >= 76) lg.lateGoals++;
+        }
+      if (ht[0] !== ht[1]) {
+        lg.htTrail++;
+        const behind = ht[0] < ht[1] ? 0 : 1,
+          final = [res.hg, res.ag];
+        if (final[behind] > final[1 - behind]) lg.htComeback++;
+      }
+    }
     res.hg > res.ag ? lg.h++ : res.hg < res.ag ? lg.a++ : lg.d++;
     lg.shots += res.shots[0] + res.shots[1];
     lg.sot += res.sot[0] + res.sot[1];
@@ -396,6 +425,12 @@ const rows = [
   ['Draws %', pct(lg.d, lg.n), 23, 28, 1],
   ['Away wins %', pct(lg.a, lg.n), 27, 33, 1],
   ['0–0 draws %', pct(lg.nil, lg.n), 6, 9, 1],
+  ['1–0 results (either way) %', pct(lg.oneNil, lg.n), 14, 21, 1], // rough real-league shares: the shape, not only the mean
+  ['1–1 draws %', pct(lg.oneOne, lg.n), 10, 14, 1],
+  ['2–1 results (either way) %', pct(lg.twoOne, lg.n), 11, 16, 1],
+  ['Four goals or more %', pct(lg.fourPlus, lg.n), 26, 34, 1], // real match goals are close to Poisson: 26% at 2.6 a match, 33% at 2.9
+  ['Goals after the 75th minute %', pct(lg.lateGoals, lg.goals), 18, 25, 1],
+  ['Side behind at half-time goes on to win %', pct(lg.htComeback, lg.htTrail), 7, 14, 1],
   ['Shots per match (both)', lg.shots / lg.n, 22, 27, 1],
   ['On target per match', lg.sot / lg.n, 7.5, 9.5, 1],
   ['xG per match', lg.xg / lg.n, 2.5, 3.0, 2],
