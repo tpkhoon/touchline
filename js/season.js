@@ -1143,6 +1143,14 @@
       },
     };
   };
+  // What a pre-season camp costs this club: the listed price is for a club earning about £1.5M a year (the middle of the world), scaled by
+  // the club's revenue so a small club is not charged what a rich one barely notices. The tour's income is capped at 40% of a year's revenue.
+  Sea.campCost = function (key, club) {
+    const base = D.CAMPS[key].cost,
+      rev = Math.max(1, FM.Finance.revenue(club || W.userClub())),
+      cost = base * U.clamp(rev / 1.5e6, 0.25, 4);
+    return U.roundMoney(base < 0 ? Math.max(cost, -0.4 * rev) : cost);
+  };
   Sea.bookCamp = function (idx, key) {
     FM.S.user.preseason[idx] = { type: 'camp', key };
   };
@@ -1151,7 +1159,8 @@
       c = W.userClub(),
       camp = D.CAMPS[key],
       sq = W.squad(c.id);
-    if (!paid) c.balance -= camp.cost; // (the board pay for one they agreed to)
+    const cost = Sea.campCost(key, c);
+    if (!paid) c.balance -= cost; // (the board pay for one they agreed to)
     if (key === 'fitness')
       sq.forEach((p) => {
         p.fitness = 100;
@@ -1172,7 +1181,7 @@
     FM.News.add({
       type: 'club',
       title: `${camp.name} complete`,
-      body: `${camp.desc} ${camp.cost > 0 ? 'Cost ' + U.money(camp.cost) : 'Income ' + U.money(-camp.cost)}.`,
+      body: `${camp.desc} ${cost > 0 ? 'Cost ' + U.money(cost) : 'Income ' + U.money(-cost)}.`,
       clubId: c.id,
     });
   };

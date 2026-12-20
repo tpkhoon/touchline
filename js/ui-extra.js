@@ -691,10 +691,10 @@
       ${opts.map((c) => `<div class="card row">${C.crest(c, 32)}<div class="grow"><div class="b">${C.flag(c.nat)} ${esc(c.name)}</div><div class="small dim">${c.comp ? esc(S().comps[c.comp].name) : D.NATIONS[c.nat].name} · rep ${U.repText(c.rep)}</div></div><button class="btn sm" data-act="bookF" data-i="${i}" data-id="${c.id}" data-h="1">Home</button><button class="btn sm" data-act="bookF" data-i="${i}" data-id="${c.id}" data-h="0">Away</button></div>`).join('')}
       <div class="h3" style="margin-top:14px">Camp</div>
       ${Object.entries(D.CAMPS)
-        .map(
-          ([k, x]) =>
-            `<div class="card row tap" data-act="bookC" data-i="${i}" data-k="${k}"><span style="font-size:24px">${UI.ico(x.icon)}</span><div class="grow"><div class="b">${esc(x.name)}</div><div class="small dim">${esc(x.desc)}</div></div><b style="color:${x.cost > 0 ? 'var(--bad)' : 'var(--good)'}">${x.cost > 0 ? '−' : '+'}${U.money(Math.abs(x.cost))}</b></div>`,
-        )
+        .map(([k, x]) => {
+          const cc = FM.Season.campCost(k);
+          return `<div class="card row tap" data-act="bookC" data-i="${i}" data-k="${k}"><span style="font-size:24px">${UI.ico(x.icon)}</span><div class="grow"><div class="b">${esc(x.name)}</div><div class="small dim">${esc(x.desc)}</div></div><b style="color:${cc > 0 ? 'var(--bad)' : 'var(--good)'}">${cc > 0 ? '−' : '+'}${U.money(Math.abs(cc))}</b></div>`;
+        })
         .join('')}
       <button class="btn block" data-act="bookClear" data-i="${i}">Rest day</button>`,
       { title: `Pre-season day ${i + 1}` },

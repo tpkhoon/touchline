@@ -642,6 +642,17 @@
   };
 
   const club0Id = () => FM.S.user.clubId;
+  // What a scout can honestly say about where a player goes from here: by his age and the gap between what he is and what he could be
+  Sc.growthLine = (age, gap) =>
+    age <= 22 && gap >= 5
+      ? "and he's only getting better"
+      : age <= 25 && gap >= 3
+        ? 'and there is more to come'
+        : age <= 29
+          ? 'and he has years left at this level'
+          : age <= 32
+            ? 'and he will give us a few good years'
+            : 'and he will do it now, though not for long';
   // One attribute as a range for a player you do not know fully: as wide as what is still unknown, and always holding the true value, but
   // placed off-centre by a steady amount per player, attribute and scout's read, so the middle of the range is not the answer.
   Sc.attrRange = function (p, key, k) {
@@ -819,7 +830,7 @@
         A: [
           `${name} is the real deal. I'd move now before someone else does.`,
           `Best player I've watched this season. Don't hesitate.`,
-          `He'd start for us tomorrow — and he's only getting better.`,
+          'GROWTH',
         ],
         B: [
           `A very good player. He'd push for a place straight away.`,
@@ -849,7 +860,10 @@
         let quote =
           rec === 'Loan'
             ? `Not ready for our first team, but the talent is obvious. A loan with an eye on the future makes sense.`
-            : Q[j.grade][U.hash(p.id + (sc ? sc.id : '')) % 3];
+            : Q[j.grade][U.hash(p.id + (sc ? sc.id : '')) % 3].replace(
+                'GROWTH',
+                `He'd start for us tomorrow — ${Sc.growthLine(age, e.pa - e.ca)}.`,
+              );
         quote += line;
         if (why === 'covered') quote += ` But we are well covered there: he would not improve the side.`;
         else if (why === 'pricey') quote += ` Trouble is, he is well out of our price range.`;

@@ -100,6 +100,20 @@
       return p.ca * (DANGER_POS[p.pos] ?? 0.6) + g * 8;
     };
     const key = oppXI.slice().sort((a, b) => threat(b) - threat(a))[0] || oppXI[0];
+    // Set pieces: who takes them for the other side, as far as your analysts can tell (a level-1 analytics department names the takers)
+    const anLvl = nt ? 0 : (W.userClub().facilities || {}).analytics || 0;
+    const spRow =
+      anLvl >= 1
+        ? Object.entries(FM.Matchday.SP)
+            .map(([k, d]) => {
+              const t = FM.Matchday.bestTaker(oppXI, k);
+              return t
+                ? `${esc(d.label.toLowerCase())}: <b class="tap" data-act="player" data-id="${t.id}">${esc(W.short(t))}</b>`
+                : '';
+            })
+            .filter(Boolean)
+            .join(' · ')
+        : '';
     const { xi } = W.pickXI(me.id, myTactic);
     const unavailable = nt
       ? FM.Intl.pool(me.code)
@@ -133,6 +147,7 @@
         <div class="row small" style="margin-top:8px"><span class="grow dim">Manager</span><b>${mgr ? esc(mgr.fn + ' ' + mgr.ln) : ntOpp && ntOpp.vacantSince != null ? 'Vacant' : '—'}</b></div>${UI.mgrLegendLine ? UI.mgrLegendLine(mgr, opp.id, me.id) : ''}
         <div class="row small" style="margin-top:6px"><span class="grow dim">System</span><b>${opp.tactic.formation} · ${opp.tactic.buildup} · ${opp.tactic.press}</b></div>
         <div class="row small" style="margin-top:6px"><span class="grow dim">Danger man</span><b class="tap" data-act="player" data-id="${key.id}">${C.flag(key.nat)} ${esc(W.name(key))} (${key.pos})</b></div>
+        ${nt ? '' : `<div class="row small" style="margin-top:6px"><span class="grow dim">Set pieces</span><span style="text-align:right">${spRow || '<span class="dim">Needs an analytics department (level 1)</span>'}</span></div>`}
         <div class="q" style="margin-top:10px;padding:10px 12px;background:var(--card2);border-radius:12px;font-size:13px;border-left:3px solid var(--acc2)"><b class="tiny dim" style="display:block">${esc(asst.fn + ' ' + asst.ln)} · Assistant</b>“${tip}”</div></div>
       ${MV.predictedXI(opp, key)}
       ${MV.conditions(fx, me, opp, nt)}

@@ -1152,6 +1152,32 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
   FM.S = hadS;
 }
 
+// ---- scout reports: a growth line fits his age and the gap to his potential ----
+{
+  const G = FM.Scouting.growthLine;
+  ok(/only getting better/.test(G(19, 8)), 'a teenager with a big gap to his potential is only getting better');
+  ok(!/getting better|more to come/.test(G(30, 8)), 'a 30-year-old is not said to be getting better, whatever the gap');
+  ok(!/getting better/.test(G(27, 0)), 'a player at his ceiling is not said to be getting better');
+  ok(/not for long/.test(G(34, 0)), 'a veteran is told for what he is: for now');
+}
+
+// ---- pre-season camps: the price follows the club's size, and the tour never pays more than 40% of a year's revenue ----
+{
+  const realRev = FM.Finance.revenue;
+  let rev = 1.5e6;
+  FM.Finance.revenue = () => rev;
+  const cost = (k) => FM.Season.campCost(k, {});
+  eq(cost('fitness'), U.roundMoney(D.CAMPS.fitness.cost), 'a middle club pays the listed price for a camp');
+  rev = 0.75e6;
+  ok(cost('fitness') < D.CAMPS.fitness.cost * 0.6, 'a club with half the revenue pays about half for a camp');
+  rev = 60e6;
+  eq(cost('fitness'), U.roundMoney(D.CAMPS.fitness.cost * 4), 'a rich club pays at most four times the listed price');
+  rev = 0.86e6;
+  ok(-cost('tour') <= 0.4 * rev + 1, 'the tour pays a small club at most 40% of its revenue');
+  ok(cost('tour') < 0, 'the tour is income, not a cost');
+  FM.Finance.revenue = realRev;
+}
+
 console.log(
   fails.length ? `FAIL (${fails.length} of ${n})\n - ${fails.join('\n - ')}` : `Unit tests: ${n} checks passed.`,
 );
