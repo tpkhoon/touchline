@@ -105,7 +105,7 @@
           : '';
       })()}
       ${!v.own && FM.Scouting.nextRung(v.k) ? `<div class="tiny dim" style="margin-top:6px">${Math.round(v.k)}% known · at ${FM.Scouting.nextRung(v.k)[0]}%: ${esc(FM.Scouting.nextRung(v.k)[1])}</div>` : ''}
-      <div class="phrase"><span>${UI.ico('trendUp')}</span><span>Potential confidence: <b>${v.confidence}</b></span></div>
+      <div class="phrase"><span>${UI.ico('trendUp')}</span><span>Potential confidence: <b>${v.confidence}</b>${v.own ? '' : ` · ${Math.round(v.k)}% known`}</span></div>
       ${v.moneyball ? `<div class="warnline" style="margin-top:8px;color:var(--acc2);background:color-mix(in srgb,var(--acc2) 12%,transparent)">${esc(v.moneyball)}</div>` : ''}
       ${UI.pricesBlock(p, v, isFree)}
       ${loanT && loanT.available ? `<div class="row small" style="margin-top:4px"><span class="grow muted">Loan possible</span><b>~${Math.round(Math.min(1, loanT.share) * 100)}% of wages</b></div>` : ''}
@@ -231,7 +231,7 @@
         (g += `<polygon points="${keys.map((_, i) => pt(i, f).join(',')).join(' ')}" fill="none" stroke="var(--line)"/>`),
     );
     const poly = (p, col, dash) =>
-      `<polygon points="${keys.map((k, i) => pt(i, U.avg(axes[k], (x) => p.attrs[x]) / 20).join(',')).join(' ')}" fill="${col}" fill-opacity=".18" stroke="${col}" stroke-width="2" ${dash ? 'stroke-dasharray="5 3"' : ''}/>`;
+      `<polygon points="${keys.map((k, i) => pt(i, U.avg(axes[k], (x) => FM.Scouting.noisy(p, x)) / 20).join(',')).join(' ')}" fill="${col}" fill-opacity=".18" stroke="${col}" stroke-width="2" ${dash ? 'stroke-dasharray="5 3"' : ''}/>`;
     const labels = keys
       .map((k, i) => {
         const [x, y] = pt(i, 1.2);
@@ -253,8 +253,11 @@
       .map((k) => {
         const a = Math.round(mine.attrs[k]),
           b = Math.round(t.attrs[k]);
-        const better = b - unc > a ? 'var(--good)' : b + unc < a ? 'var(--bad)' : 'var(--ink2)';
-        return `<div class="row small" style="padding:4px 0"><b style="width:28px;text-align:center;color:var(--acc2)">${a}</b><span class="grow center muted">${D.ATTR_LABEL[k]}</span><b style="width:44px;text-align:center;color:${better}">${unc ? `${Math.max(1, b - unc)}–${Math.min(20, b + unc)}` : b}</b></div>`;
+        const rg = unc ? FM.Scouting.attrRange(t, k, v.k) : null,
+          lo = rg ? rg[0] : b,
+          hi = rg ? rg[1] : b,
+          better = lo > a ? 'var(--good)' : hi < a ? 'var(--bad)' : 'var(--ink2)';
+        return `<div class="row small" style="padding:4px 0"><b style="width:28px;text-align:center;color:var(--acc2)">${a}</b><span class="grow center muted">${D.ATTR_LABEL[k]}</span><b style="width:44px;text-align:center;color:${better}">${rg ? `${rg[0]}–${rg[1]}` : b}</b></div>`;
       })
       .join('');
     UI.sheet(

@@ -294,7 +294,7 @@
       const [x, y] = pt(i, 1);
       g += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--line)"/>`;
     });
-    const vals = keys.map((k) => U.avg(axes[k], (a) => p.attrs[a]) / 20);
+    const vals = keys.map((k) => U.avg(axes[k], (a) => FM.Scouting.noisy(p, a)) / 20); // (as he is read: a player you do not know fully is blurred)
     const poly = vals.map((v, i) => pt(i, v).join(',')).join(' ');
     const labels = keys
       .map((k, i) => {
