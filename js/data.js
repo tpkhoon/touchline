@@ -633,6 +633,8 @@
   FM.D.BUILDUP = ['Short', 'Direct', 'Counter', 'Possession', 'Wing Play'];
   FM.D.PRESS = ['High Press', 'Mid Block', 'Low Block'];
   FM.D.WIDTH = ['Narrow', 'Balanced', 'Wide'];
+  // Rest defence: how many players stay back when the side attacks
+  FM.D.REST = ['Two', 'Three', 'Four'];
 
   // ---------- Traits ----------
   FM.D.TRAITS = {

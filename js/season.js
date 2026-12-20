@@ -1186,6 +1186,40 @@
     });
   };
 
+  // Personal milestones in the feed, each once: matches and wins in charge, a first win over a much bigger club, and (at the season's
+  // end) a first promotion and a first trophy. `u.milestones` remembers what has been marked, so a saved game does not repeat one.
+  Sea.milestone = function (u, key, title, body) {
+    u.milestones = u.milestones || {};
+    if (u.milestones[key]) return false;
+    u.milestones[key] = FM.S.year;
+    FM.News.add({ type: 'club', title, body, clubId: u.clubId });
+    return true;
+  };
+  Sea.matchMilestones = function (u, club, won, giant) {
+    const g = u.stats.games,
+      w = u.stats.w;
+    if ([50, 100, 250, 500, 1000].includes(g))
+      Sea.milestone(
+        u,
+        `games${g}`,
+        `${U.plural(g, 'match', 'matches')} in charge`,
+        `Your ${g}th match as a manager, with ${club.name}: ${w} won so far.`,
+      );
+    if ([25, 50, 100, 250, 500].includes(w) && won)
+      Sea.milestone(
+        u,
+        `wins${w}`,
+        `${U.plural(w, 'win')} as a manager`,
+        `The ${w}th win of your career came with ${club.name}.`,
+      );
+    if (giant)
+      Sea.milestone(
+        u,
+        'giant',
+        'Your first win over a far bigger club',
+        `${giant} were the favourites. They were not on the day.`,
+      );
+  };
   Sea.userMatchAftermath = function (fx, m) {
     const S = FM.S,
       u = S.user,
@@ -1201,6 +1235,7 @@
     u.stats.games++;
     won ? u.stats.w++ : lost ? u.stats.l++ : u.stats.d++;
     if (won && op.club.rep - club.rep >= 12) u.stats.giantKills++;
+    Sea.matchMilestones(u, club, won, won && op.club.rep - club.rep >= 12 ? op.club.name : null);
     const dRep = (won ? 0.6 : lost ? -0.4 : 0.1) + (won && op.club.rep > club.rep ? 0.5 : 0);
     u.rep = U.clamp(u.rep + dRep, 1, 99);
     FM.Style.afterResult(club, dRep); // a name made in this club's country
@@ -2780,6 +2815,10 @@
       1,
       99,
     );
+    if (promoted && !S.user.history.some((h) => h.promoted))
+      Sea.milestone(S.user, 'promotion', 'Your first promotion', `${club.name} go up under you.`);
+    if (trophies.length && !S.user.history.some((h) => h.trophies && h.trophies.length))
+      Sea.milestone(S.user, 'trophy', 'Your first trophy', `${trophies[0]} is yours.`);
     S.user.history.push({
       year: S.year,
       club: club.id,

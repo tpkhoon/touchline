@@ -508,6 +508,14 @@
         mid *= 1.04;
         def *= 0.99;
       }
+      // Rest defence: how many stay back when we attack (three is the default). Two sends more forward, four keeps it tight
+      if (T.rest === 'Two') {
+        att *= 1.02;
+        def *= 0.98;
+      } else if (T.rest === 'Four') {
+        att *= 0.97;
+        def *= 1.02;
+      }
       // The warm-up: an intense one starts sharp, a light one slowly (the first 15 minutes)
       if (sd.warm && this.minute <= 15) {
         const w = sd.warm === 'intense' ? 1.03 : sd.warm === 'light' ? 0.98 : 1;
@@ -637,12 +645,22 @@
       this.momentum.push(this.mom);
       this.xgLine.push([H.xg, A.xg]);
 
+      // Kick-off: the commentary recalls the last time these two clubs met (your club's record against them)
+      if (tl.m === 1 && FM.S.user && FM.Records.meetingLine) {
+        const uid = FM.S.user.clubId,
+          oid = H.club.id === uid ? A.club.id : A.club.id === uid ? H.club.id : null;
+        const line = oid && FM.Records.meetingLine(uid, oid);
+        if (line) out.events.push({ k: 'note', min: "1'", text: line });
+      }
       this.discipline(tl, out);
       this.fatigue(tl, out);
       if (tl.m >= 58)
         this.sides.forEach((sd) => {
           // the computer's sides and your side in an instant result; watching live, the assistant asks you (FM.Prompts, 'tired')
-          if (!sd.user || !this.live) this.aiSubs(sd, tl);
+          if (!sd.user || !this.live) {
+            this.aiShape(sd, tl);
+            this.aiSubs(sd, tl);
+          }
         });
       this.events.push(...out.events);
       return out;
@@ -941,6 +959,9 @@
       }
       if (od.tactic.width === 'Narrow') w.cross += 0.08;
       if (od.tactic.press === 'High Press') w.counter += 0.06;
+      // Their rest defence decides how often we get a clear run at goal
+      if (od.tactic.rest === 'Two') w.counter += 0.08;
+      else if (od.tactic.rest === 'Four') w.counter -= 0.06;
       if (od.tactic.press === 'Low Block') {
         w.longshot += 0.08;
         w.through -= 0.06;
@@ -1287,6 +1308,19 @@
       sd.switched = true;
       sd.fitC = sd.roleC = sd.rfC = null;
     }
+    // Change only the formation mid-match (the in-game tactics sheet): the players on the pitch are moved into it by who fits each slot best,
+    // with a settling-in cost: the side is less familiar with the new shape for the rest of the match. Plan B stays available.
+    changeFormation(sd, f) {
+      if (!D.FORMATIONS[f] || f === sd.tactic.formation) return false;
+      const was = sd.switched,
+        fam = sd.tactic.fam ?? FM.S.user?.tactic?.fam ?? 60;
+      this.switchTactic(sd, { ...sd.tactic, formation: f, roles: W.defaultRoles(f) });
+      sd.tactic.roles = FM.bestRoles(sd.xi, sd.slots, W.defaultRoles(f));
+      sd.tactic.fam = Math.min(fam, 45);
+      sd.switched = was;
+      sd.reshaped = (sd.reshaped || 0) + 1;
+      return true;
+    }
     kickoffSlot(sd) {
       const st =
         this.onPitch(sd).find(({ i }) => sd.slots[i].t === 'ST') ||
@@ -1495,6 +1529,72 @@
         (diff > 0 ? pick('Praise them') : diff < 0 ? pick('Demand more') : pick('Tactical tweaks')) || pr.options[0];
       if (o && o.apply) o.apply();
     }
+    // The computer's manager reads the score late on and changes the side's shape: a lead of a goal after 70' (two after 60') is
+    // protected with a low block and a defender-minded change, a deficit is chased with a high press, direct play and an attacking
+    // change. It is said in the commentary, and undone if the score swings back.
+    aiShape(sd, tl) {
+      if (![60, 70, 78, 85].includes(tl.m)) return;
+      const op = this.sides[1 - sd.idx],
+        diff = sd.goals - op.goals;
+      const want =
+        (diff >= 2 && tl.m >= 60) || (diff === 1 && tl.m >= 70) ? 'protect' : diff <= -1 && tl.m >= 70 ? 'chase' : null;
+      if ((sd.aiMode && sd.aiMode.mode) === want) return;
+      const cur = sd.aiMode;
+      if (cur) {
+        // back to how they started
+        sd.tactic.press = cur.press;
+        sd.tactic.buildup = cur.buildup;
+        sd.mods.att -= cur.att;
+        sd.mods.def -= cur.def;
+        sd.aiMode = null;
+      }
+      if (!want) return;
+      const saved = { mode: want, press: sd.tactic.press, buildup: sd.tactic.buildup };
+      if (want === 'protect') {
+        sd.tactic.press = 'Low Block';
+        Object.assign(saved, { att: -0.03, def: 0.04 });
+      } else {
+        sd.tactic.press = 'High Press';
+        sd.tactic.buildup = 'Direct';
+        Object.assign(saved, { att: 0.05, def: -0.04 });
+      }
+      sd.mods.att += saved.att;
+      sd.mods.def += saved.def;
+      sd.aiMode = saved;
+      sd.fitC = sd.roleC = sd.rfC = null;
+      const name = (sd.club && sd.club.name) || 'They';
+      this.events.push({
+        k: 'note',
+        side: sd.idx,
+        min: tl.label,
+        text:
+          want === 'protect'
+            ? `${name} sit deeper to protect the lead.`
+            : `${name} push men forward and go direct, chasing the game.`,
+      });
+      // a fresh pair of legs of the right kind: a forward on when chasing, the best defensive-minded player when protecting
+      if (!sd.subsLeft || !sd.subWindows) return;
+      const wantPos = want === 'chase' ? ['ST', 'W', 'AM'] : ['CB', 'FB', 'WB', 'DM'];
+      const slots = this.onPitch(sd)
+        .filter(
+          ({ p, i }) =>
+            sd.slots[i].t !== 'GK' && (want === 'chase' ? !wantPos.includes(p.pos) : ['ST', 'W', 'AM'].includes(p.pos)),
+        )
+        .sort((a, b) => sd.st[a.p.id] - sd.st[b.p.id]);
+      for (const { i } of slots) {
+        const t = sd.slots[i].t;
+        const cands = sd.bench
+          .filter((b) => !Object.hasOwn(sd.on, b.id) && b.pos !== 'GK' && wantPos.includes(b.pos))
+          .sort((x, y) => W.effAt(y, t) - W.effAt(x, t));
+        const out = sd.xi[i];
+        if (cands[0] && W.effAt(cands[0], t) >= W.effAt(out, t) - 4) {
+          sd.subWindows--;
+          this.makeSub(sd, i, cands[0].id, tl);
+          break;
+        }
+      }
+    }
+
     aiSubs(sd, tl) {
       if (!sd.subsLeft || !sd.subWindows) return;
       if (![60, 68, 76, 84].includes(tl.m)) return;
@@ -2154,6 +2254,102 @@
             },
           ],
         });
+      }
+      // What the other side's chances have in common: one player making them, or one kind of move. The assistant names it and offers an answer
+      if (min >= 25 && since('insight', 25)) {
+        const theirs = m.events.filter(
+          (e) => e.k === 'chance' && e.side === op.idx && e.xg >= 0.05 && e.type !== 'penalty' && !e.sp,
+        );
+        const tally = (f) => {
+          const c = {};
+          theirs.forEach((e) => f(e) && (c[f(e)] = (c[f(e)] || 0) + 1));
+          return Object.entries(c).sort((x, y) => y[1] - x[1])[0];
+        };
+        const [maker, nMaker] = tally((e) => e.ast) || [];
+        const [kind, nKind] = tally((e) => e.type) || [];
+        const mp = maker && FM.S.players[maker];
+        if (mp && nMaker >= 3 && nMaker >= theirs.length * 0.5) {
+          return mk('insight', {
+            icon: 'search',
+            title: `${W.short(mp)} is making their chances`,
+            body: `${U.plural(nMaker, 'chance')} of ${theirs.length} have come from his passes or crosses.`,
+            quote: quote(
+              anl.vacant ? asst : anl,
+              `Everything runs through ${W.short(mp)}. Cut him off and they struggle.`,
+            ),
+            options: [
+              {
+                label: 'Close him down',
+                desc: 'Press higher: less time for him, more tiring',
+                apply: () => {
+                  sd.tactic.press = 'High Press';
+                  op.mods.att -= 0.03;
+                  sd.mods.mid += 0.02;
+                  return `${W.short(mp)} will not get a minute on the ball.`;
+                },
+              },
+              {
+                label: 'Double up on him',
+                desc: 'Their attack ↓ a little, ours ↓ a little',
+                apply: () => {
+                  op.mods.att -= 0.04;
+                  sd.mods.att -= 0.02;
+                  return `Two players stay close to ${W.short(mp)}.`;
+                },
+              },
+              { label: 'Carry on', apply: () => 'You back your players.' },
+            ],
+          });
+        }
+        const ADVICE = {
+          cross: [
+            'Crosses keep coming in',
+            'The flanks are open. They are happy to whip it in.',
+            'Protect the flanks',
+            'Full-backs stay home',
+          ],
+          counter: [
+            'They break on us',
+            'Every time we lose it they are away.',
+            'Keep more men back',
+            'Fewer forward, a safer shape',
+          ],
+          through: [
+            'They are playing through us',
+            'Our line is too high. Balls over the top are finding the runners.',
+            'Drop the line',
+            'Defend deeper, give no space behind',
+          ],
+          cutback: [
+            'They are getting in behind',
+            'Cutbacks from the byline keep finding a man.',
+            'Tighten the box',
+            'Narrow and compact',
+          ],
+        };
+        if (ADVICE[kind] && nKind >= 4 && nKind >= theirs.length * 0.5) {
+          const [title, said, label, desc] = ADVICE[kind];
+          return mk('insight', {
+            icon: 'search',
+            title,
+            body: `${U.plural(nKind, 'chance')} of ${theirs.length} have come that way.`,
+            quote: quote(anl.vacant ? asst : anl, said),
+            options: [
+              {
+                label,
+                desc,
+                apply: () => {
+                  sd.mods.def += 0.04;
+                  sd.mods.att -= 0.02;
+                  if (kind === 'counter') sd.tactic.buildup = 'Possession';
+                  if (kind === 'through') sd.tactic.press = 'Low Block';
+                  return 'The shape is adjusted.';
+                },
+              },
+              { label: 'Carry on', apply: () => 'You back your players.' },
+            ],
+          });
+        }
       }
       if (min >= 20 && last.length === 6 && last.every((v) => v * sign < -0.35) && since('pinned', 20)) {
         return mk('pinned', {

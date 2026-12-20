@@ -3192,6 +3192,30 @@
       });
     }
   };
+  // The sentence that goes with his answer: what weighed most for him (the biggest plus when he says yes, the biggest minus, or the squad he is
+  // already in, when he says no), so two players do not give the same answer for the same reason
+  I.persuadeWhy = function (p, yes) {
+    const f = I.persuadeFactors(p).filter(([r]) => r !== 'A fair hearing');
+    const pick = yes
+      ? f.filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1])[0]
+      : f.slice().sort((a, b) => a[1] - b[1])[0];
+    if (!pick) return '';
+    const [r, v] = pick;
+    if (yes) {
+      if (/^He is not in/.test(r)) return 'A place in the squad was what he wanted.';
+      if (/family/.test(r)) return "It means a lot to him to play for his family's country.";
+      if (/grew up/.test(r)) return 'He grew up there and always hoped for the call.';
+      if (/our youth sides/.test(r)) return 'He is glad to carry on from the youth sides.';
+      if (/stronger side|better team/.test(r)) return 'He wants to play for the better team.';
+      if (/reputation/.test(r)) return 'Your name carried weight with him.';
+      return '';
+    }
+    if (/youth sides/.test(r) && v < 0) return `His heart is still with ${r.replace(/^He has played for /, '')}.`;
+    if (/already/.test(r)) return `${r} and wants to see how far that goes.`;
+    if (/weaker side|wants the better team/.test(r)) return 'He wants a stronger team around him.';
+    if (/standing is low/.test(r)) return 'He is not sure how much weight your call carries.';
+    return '';
+  };
   I.persuade = function (pid) {
     const s = S(),
       u = s.user,
@@ -3207,11 +3231,11 @@
     const chance = I.persuadeChance(p);
     if (Math.random() < chance) {
       switchTo(p, ours.code, `${W.short(p)} accepted ${u.name}'s call and commits to ${ours.name}`);
-      return { ok: true, msg: `${W.name(p)} will play for ${ours.name}!` };
+      return { ok: true, msg: `${W.name(p)} will play for ${ours.name}! ${I.persuadeWhy(p, true)}`.trim() };
     }
     return {
       ok: false,
-      msg: `${W.name(p)} wants to keep his options open and turns you down. Ask again next season.`,
+      msg: `${W.name(p)} turns you down. ${I.persuadeWhy(p, false) || 'He wants to keep his options open.'} Ask again next season.`,
     };
   };
 

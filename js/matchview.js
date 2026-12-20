@@ -115,6 +115,24 @@
             .join(' · ')
         : '';
     const { xi } = W.pickXI(me.id, myTactic);
+    // The set-piece report: who is tall and strong in their side, and how their back line stands against ours in the air
+    let spReport = '';
+    if (anLvl >= 1 && !nt) {
+      const air = (list) => list.filter((p) => p.pos !== 'GK'),
+        str = (list) => U.avg(air(list), (p) => p.attrs.strength);
+      const theirs = air(oppXI)
+          .filter((p) => W.hasTrait(p, 'Aerial Threat') || p.attrs.strength >= 14)
+          .sort((a, b) => b.attrs.strength - a.attrs.strength)
+          .slice(0, 2),
+        gap = str(xi.filter(Boolean)) - str(oppXI);
+      const verdict =
+        gap >= 1.5
+          ? 'We are the stronger side in the air: cross from the flanks and attack their corners.'
+          : gap <= -1.5
+            ? 'They are the stronger side in the air: defend our corners tight and keep the ball on the ground.'
+            : 'Level in the air: set pieces will be decided by the takers.';
+      spReport = `<div class="small dim" style="margin-top:8px;line-height:1.5">${theirs.length ? `Danger from corners: ${theirs.map((p) => `<b class="tap" data-act="player" data-id="${p.id}">${esc(W.short(p))}</b>`).join(', ')}. ` : ''}${verdict}</div>`;
+    }
     const unavailable = nt
       ? FM.Intl.pool(me.code)
           .slice(0, 23)
@@ -147,7 +165,7 @@
         <div class="row small" style="margin-top:8px"><span class="grow dim">Manager</span><b>${mgr ? esc(mgr.fn + ' ' + mgr.ln) : ntOpp && ntOpp.vacantSince != null ? 'Vacant' : '—'}</b></div>${UI.mgrLegendLine ? UI.mgrLegendLine(mgr, opp.id, me.id) : ''}
         <div class="row small" style="margin-top:6px"><span class="grow dim">System</span><b>${opp.tactic.formation} · ${opp.tactic.buildup} · ${opp.tactic.press}</b></div>
         <div class="row small" style="margin-top:6px"><span class="grow dim">Danger man</span><b class="tap" data-act="player" data-id="${key.id}">${C.flag(key.nat)} ${esc(W.name(key))} (${key.pos})</b></div>
-        ${nt ? '' : `<div class="row small" style="margin-top:6px"><span class="grow dim">Set pieces</span><span style="text-align:right">${spRow || '<span class="dim">Needs an analytics department (level 1)</span>'}</span></div>`}
+        ${nt ? '' : `<div class="row small" style="margin-top:6px"><span class="grow dim">Set pieces</span><span style="text-align:right">${spRow || '<span class="dim">Needs an analytics department (level 1)</span>'}</span></div>${spReport}`}
         <div class="q" style="margin-top:10px;padding:10px 12px;background:var(--card2);border-radius:12px;font-size:13px;border-left:3px solid var(--acc2)"><b class="tiny dim" style="display:block">${esc(asst.fn + ' ' + asst.ln)} · Assistant</b>“${tip}”</div></div>
       ${MV.predictedXI(opp, key)}
       ${MV.conditions(fx, me, opp, nt)}
@@ -1044,7 +1062,17 @@
           : sd.switched
             ? '<div class="tiny dim" style="margin-bottom:10px">Playing Plan B.</div>'
             : '';
-    const html = `${planB}<div class="h3">Build-up</div>${seg('buildup', D.BUILDUP)}<div class="h3">Pressing</div>${seg('press', D.PRESS)}<div class="h3">Width</div>${seg('width', D.WIDTH)}
+    const html = `${planB}<div class="h3">Formation</div><div class="chips" style="margin:6px 0 4px;flex-wrap:wrap">${Object.keys(
+      D.FORMATIONS,
+    )
+      .map(
+        (f) =>
+          `<button class="chip ${T.formation === f ? 'on' : ''}" style="min-height:44px" data-act="mForm" data-v="${esc(f)}">${esc(f)}</button>`,
+      )
+      .join(
+        '',
+      )}</div><div class="tiny dim" style="margin-bottom:14px">${sd.reshaped ? 'Your side is still settling into the new shape.' : 'The players on the pitch move into it; the side is less familiar with a new shape for the rest of the match.'}</div><div class="h3">Build-up</div>${seg('buildup', D.BUILDUP)}<div class="h3">Pressing</div>${seg('press', D.PRESS)}<div class="h3">Width</div>${seg('width', D.WIDTH)}
+      <div class="h3">Rest defence</div><div class="seg" style="margin-top:6px">${D.REST.map((v) => `<button class="${(T.rest || 'Three') === v ? 'on' : ''}" data-act="mTac" data-k="rest" data-v="${v}">${v} back</button>`).join('')}</div>
       <div class="row"><div class="grow h3">Inverted full-backs</div><button class="btn sm ${T.invFB ? 'pri' : ''}" data-act="mInv">${T.invFB ? 'On' : 'Off'}</button></div>
       <div class="small muted" style="margin-top:12px">Energy: ${MV.m
         .onPitch(sd)
@@ -1056,7 +1084,13 @@
   };
   UI.acts.mTac = (d) => {
     MV.m.sides[MV.us].tactic[d.k] = d.v;
-    MV.ticker(`Switched to ${d.v}`);
+    MV.ticker(d.k === 'rest' ? `Rest defence: ${d.v} back` : `Switched to ${d.v}`);
+    MV.tacticsSheet();
+  };
+  UI.acts.mForm = (d) => {
+    const sd = MV.m.sides[MV.us];
+    if (MV.m.changeAt == null) MV.m.changeAt = MV.m.momentum.length;
+    if (MV.m.changeFormation(sd, d.v)) MV.ticker(`Formation changed to ${d.v}`);
     MV.tacticsSheet();
   };
   UI.acts.mPlanB = () => {

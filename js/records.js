@@ -244,6 +244,24 @@
     }
   };
 
+  // A line for the commentary at kick-off: how the last meeting with this club went (your club's record, across seasons)
+  R.meetingLine = function (userId, oppId) {
+    const h = S().records && S().records.h2h[`${userId}|${oppId}`];
+    if (!h || !h.p || !h.last.length) return '';
+    const [year, gf, ga, home, comp, pens] = h.last[0];
+    const cup = S().comps[comp] && S().comps[comp].type === 'cup';
+    const us = club(userId).name,
+      them = club(oppId).name;
+    const score = `${Math.max(gf, ga)}–${Math.min(gf, ga)}`;
+    const how = pens
+      ? `${gf > ga || (gf === ga && pens[0] > pens[1]) ? us : them} won on penalties after ${gf}–${ga}`
+      : gf === ga
+        ? `it finished ${score}`
+        : `${gf > ga ? us : them} won ${score}`;
+    const where = home ? 'at the home of ' + us : 'at ' + them;
+    return `${cup ? 'The last meeting was in a cup tie' : 'These two last met'} in ${year}, ${where}: ${how}.${h.p >= 3 ? ` Across ${h.p} meetings, ${us} have won ${h.w}, drawn ${h.d} and lost ${h.l}.` : ''}`;
+  };
+
   // ---------- Rivalries that grow ----------
   R.EMERGING = 8;
   R.RIVALRY = 14;

@@ -1301,6 +1301,16 @@
           for (const j of [0, 4, 9]) fn.push(`${MID[(i * 3 + j) % MID.length]} ${g}`);
           if (i % 4 === 0) fn.push(g);
         });
+        // More given names (a short list repeats a name every few players over a long save): real ones, each with a middle name
+        const MORE =
+          'Anh Bảo Bình Cường Dũng Giang Hải Hiếu Hòa Huy Hùng Khải Khang Khánh Kiên Lâm Long Mạnh Nam Nghĩa Phong Phúc Quân Quý Sơn Tài Thắng Thịnh Tiến Toàn Trung Tú Tùng Việt Vinh Hiệp Hoài Lộc Nhân Thiện Thuận Trí Tân Đạt Đông Đại Bách Cảnh Danh Hưng Khoa Lợi Luân Nguyên Phát Thái Thạch Thông Trường Vĩ'.split(
+            ' ',
+          );
+        MORE.forEach((g, i) => {
+          if (N.VIE.ln.includes(g) || fn.includes(g)) return;
+          fn.push(`${MID[(i * 7) % MID.length]} ${g}`, `${MID[(i * 7 + 5) % MID.length]} ${g}`);
+          if (i % 5 === 0) fn.push(g);
+        });
         N.VIE.fn = dedupe(fn);
       }
     }

@@ -58,12 +58,27 @@
     return x;
   };
   Pe.openPromises = (pid) => (u().promises || []).filter((x) => x.state === 'open' && (!pid || x.pid === pid));
-  function settle(x, kept, why) {
+  function settle(x, kept, why, minor = false) {
     const p = P(x.pid);
     x.state = kept === null ? 'void' : kept ? 'kept' : 'broken';
     x.closed = S().day;
     if (!p || kept === null) return;
     const c = W.userClub();
+    if (!kept && minor) {
+      // Missed by a whisker: a grumble, not a crisis. The size of the reaction follows the size of the miss
+      x.minor = true;
+      p.morale = Math.max(0, p.morale - 6);
+      u().trust = Math.max(0, (u().trust ?? 60) - 2);
+      FM.News.add({
+        type: 'dressing',
+        title: `${W.name(p)} grumbles about his minutes`,
+        body: `You promised him ${Pe.PROMISE[x.type].label.toLowerCase()}. ${why || ''} He fell just short, and he lets you know it, but he is not making a fuss.`,
+        pid: p.id,
+        clubId: c.id,
+        quiet: true,
+      });
+      return;
+    }
     if (kept) {
       p.morale = Math.min(100, p.morale + 10);
       u().trust = Math.min(100, (u().trust ?? 60) + 3);
@@ -111,7 +126,15 @@
       const due = seasonEnd || (x.year === s.year && s.day >= x.due);
       if (x.type === 'minutes' || x.type === 'debut') {
         if (p.season.apps >= x.target) settle(x, true);
-        else if (due) settle(x, false, `He has played ${p.season.apps - x.base} time(s) since.`);
+        else if (due && p.inj && (p.inj.out || 0) >= 2)
+          settle(x, null); // an injury excuses the miss
+        else if (due)
+          settle(
+            x,
+            false,
+            `He has played ${p.season.apps - x.base} time(s) since.`,
+            x.target - p.season.apps === 1 && x.type === 'minutes' && !W.hasTrait(p, 'Mercenary'),
+          );
       } else if (x.type === 'contract') {
         if (p.contract > x.contract) settle(x, true);
         else if (due) settle(x, false, 'No new deal was offered.');
@@ -728,7 +751,8 @@
       if (Math.abs(d) >= 2) add('form', d, d > 0 ? 'Playing well' : 'Out of form');
     }
     const prom = (u().promises || []).filter((x) => x.pid === p.id && (x.year ?? s.year) >= s.year - 1);
-    if (prom.some((x) => x.state === 'broken')) add('promise', -8, 'A promise to him was broken');
+    if (prom.some((x) => x.state === 'broken' && !x.minor)) add('promise', -8, 'A promise to him was broken');
+    else if (prom.some((x) => x.state === 'broken')) add('promise', -2, 'You fell just short of a promise');
     else if (prom.some((x) => x.state === 'kept')) add('promise', 5, 'You kept your word');
     else if (prom.some((x) => x.state === 'open')) add('promise', 2, 'Waiting on your promise');
     if (p.contract <= s.year && !p.pre) add('contract', -4, 'His contract is running down');

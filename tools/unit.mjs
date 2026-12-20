@@ -1161,6 +1161,245 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
   ok(/not for long/.test(G(34, 0)), 'a veteran is told for what he is: for now');
 }
 
+// ---- national-team persuasion: his answer says what weighed with him ----
+{
+  const I = FM.Intl,
+    real = I.persuadeFactors;
+  const why = (f, yes) => {
+    I.persuadeFactors = () => f;
+    return I.persuadeWhy({}, yes);
+  };
+  ok(
+    /place in the squad/.test(
+      why(
+        [
+          ['A fair hearing', 25],
+          ["He is not in Spain's squad: a place with us is a place", 35],
+        ],
+        true,
+      ),
+    ),
+    'a player left out of his own squad says it was a place',
+  );
+  ok(
+    /family/.test(
+      why(
+        [
+          ['A fair hearing', 25],
+          ['His family is from there', 15],
+        ],
+        true,
+      ),
+    ),
+    'a player with family there says so',
+  );
+  ok(
+    /Spain's youth sides/.test(
+      why(
+        [
+          ['A fair hearing', 25],
+          ["He has played for Spain's youth sides", -9],
+        ],
+        false,
+      ),
+    ),
+    'a player who came through another nation youth sides says his heart is there',
+  );
+  ok(
+    /stronger team/.test(
+      why(
+        [
+          ['A fair hearing', 25],
+          ['We are the weaker side', -8],
+        ],
+        false,
+      ),
+    ),
+    'a player who turns down a weaker side says so',
+  );
+  eq(why([['A fair hearing', 25]], true), '', 'nothing special weighed, nothing is said');
+  I.persuadeFactors = real;
+}
+
+// ---- the computer's manager reads the score late on and changes the shape of his side ----
+{
+  const mk = (idx, goals) => ({
+    idx,
+    goals,
+    club: { name: 'Albion' },
+    tactic: { press: 'Mid Block', buildup: 'Mixed' },
+    mods: { att: 0, mid: 0, def: 0 },
+    subsLeft: 0,
+  });
+  const shape = (hg, ag, m) => {
+    const sides = [mk(0, hg), mk(1, ag)];
+    const fake = { sides, events: [], aiShape: FM.Match.prototype.aiShape };
+    fake.aiShape(sides[0], { m, label: `${m}'` });
+    return { sd: sides[0], events: fake.events, fake, sides };
+  };
+  let r = shape(1, 0, 70);
+  eq(r.sd.tactic.press, 'Low Block', 'a side a goal up after 70 minutes drops into a low block');
+  ok(r.sd.mods.def > 0 && r.sd.mods.att < 0, 'a side protecting a lead gives up a little attack for defence');
+  ok(/deeper/.test(r.events[0].text), 'the commentary says they sit deeper');
+  r = shape(1, 0, 60);
+  eq(r.sd.tactic.press, 'Mid Block', 'a one-goal lead at 60 minutes is not yet protected');
+  r = shape(2, 0, 60);
+  eq(r.sd.tactic.press, 'Low Block', 'a two-goal lead at 60 minutes is');
+  r = shape(0, 1, 78);
+  eq(
+    [r.sd.tactic.press, r.sd.tactic.buildup],
+    ['High Press', 'Direct'],
+    'a side behind late on presses high and goes direct',
+  );
+  r.sides[0].goals = 1;
+  r.fake.aiShape(r.sd, { m: 85, label: "85'" });
+  eq([r.sd.tactic.press, r.sd.tactic.buildup], ['Mid Block', 'Mixed'], 'a level score puts the shape back as it was');
+  eq(r.sd.mods, { att: 0, mid: 0, def: 0 }, 'and the changes to attack and defence are undone');
+  r = shape(1, 1, 70);
+  eq(r.events.length, 0, 'a level game at 70 minutes is left alone');
+}
+
+// ---- matchday insight: the assistant names what the other side's chances have in common ----
+{
+  const realGet = FM.Staff.get,
+    realS = FM.S;
+  FM.Staff.get = (key) => ({ fn: 'A', ln: 'B', role: key, personality: 'Cautious' });
+  FM.S = { players: { p9: { id: 'p9', fn: 'Sam', ln: 'Wing' } } };
+  const sd = (idx, user) => ({
+    idx,
+    user,
+    goals: 0,
+    injured: {},
+    mods: { att: 0, mid: 0, def: 0 },
+    tactic: {},
+    subsLeft: 3,
+  });
+  const run = (events, min = 40) => {
+    const m = {
+      sides: [sd(0, true), { ...sd(1, false), club: { name: 'Rovers' } }],
+      events,
+      minute: min,
+      momentum: [],
+      finished: false,
+      onPitch: () => [],
+    };
+    return { m, pr: FM.Prompts.check(m) };
+  };
+  const ch = (type, ast) => ({ k: 'chance', side: 1, type, xg: 0.1, ast });
+  let r = run([ch('cross', 'p9'), ch('through', 'p9'), ch('cutback', 'p9'), ch('cross', 'p1')]);
+  ok(r.pr && /Wing/.test(r.pr.title), 'three of four chances through one player names him');
+  const before = r.m.sides[1].mods.att;
+  r.pr.options[0].apply();
+  ok(r.m.sides[1].mods.att < before, 'closing him down takes something off their attack');
+  r = run([ch('counter', 'p1'), ch('counter', 'p2'), ch('counter', 'p3'), ch('counter', 'p4'), ch('cross', 'p5')]);
+  ok(r.pr && /break on us/.test(r.pr.title), 'a run of counter chances is called out');
+  r = run([ch('cross', 'p1'), ch('through', 'p2'), ch('counter', 'p3')]);
+  eq(r.pr, null, 'a mixed set of chances says nothing');
+  r = run([ch('counter', 'p1'), ch('counter', 'p2'), ch('counter', 'p3'), ch('counter', 'p4')], 20);
+  eq(r.pr, null, 'nothing is said before the 25th minute');
+  FM.Staff.get = realGet;
+  FM.S = realS;
+}
+
+// ---- personal milestones: marked once each, in the feed ----
+{
+  const realAdd = FM.News.add,
+    realS = FM.S;
+  const feed = [];
+  FM.News.add = (n) => feed.push(n.title);
+  FM.S = { year: 2030 };
+  const u = { clubId: 'c1', stats: { games: 99, w: 49 } },
+    club = { name: 'Albion' };
+  u.stats.games++;
+  FM.Season.matchMilestones(u, club, true, null);
+  ok(feed.includes('100 matches in charge'), 'the hundredth match is marked');
+  u.stats.w++;
+  FM.Season.matchMilestones(u, club, true, 'Giants');
+  ok(feed.includes('50 wins as a manager'), 'the fiftieth win is marked');
+  ok(feed.includes('Your first win over a far bigger club'), 'a first win over a far bigger club is marked');
+  const n = feed.length;
+  FM.Season.matchMilestones(u, club, true, 'Giants');
+  eq(feed.length, n, 'a milestone already marked is not marked again');
+  u.stats.games = 101;
+  FM.Season.matchMilestones(u, club, false, null);
+  eq(feed.length, n, 'a match that is not a milestone says nothing');
+  FM.News.add = realAdd;
+  FM.S = realS;
+}
+
+// ---- promises: missing by one appearance is a grumble, an injury excuses it, a big miss is a betrayal ----
+{
+  const r = {
+    S: FM.S,
+    add: FM.News.add,
+    uc: FM.W.userClub,
+    sq: FM.W.squad,
+    ht: FM.W.hasTrait,
+    name: FM.W.name,
+    wo: FM.Season.windowOpen,
+  };
+  const feed = [];
+  const club = { id: 'c1', comp: 'L' };
+  const mk = (apps, inj) => ({
+    id: 'p1',
+    clubId: 'c1',
+    morale: 70,
+    hid: { amb: 5 },
+    form: [],
+    season: { apps },
+    inj,
+    traits: [],
+  });
+  FM.News.add = (n) => feed.push(n.title);
+  FM.W.userClub = () => club;
+  FM.W.squad = () => [];
+  FM.W.hasTrait = () => false;
+  FM.W.name = () => 'Pat';
+  const run = (apps, inj) => {
+    const p = mk(apps, inj);
+    FM.S = {
+      year: 2030,
+      day: 50,
+      players: { p1: p },
+      user: {
+        trust: 60,
+        promises: [{ id: 'x', pid: 'p1', type: 'minutes', state: 'open', year: 2030, due: 10, base: 0, target: 4 }],
+      },
+    };
+    FM.People.evalPromises(false);
+    return { p, x: FM.S.user.promises[0] };
+  };
+  let o = run(3, null);
+  ok(o.x.minor && o.p.morale === 64 && !o.p.wantsOut, 'one appearance short is a grumble');
+  o = run(1, null);
+  ok(!o.x.minor && o.p.morale === 45, 'a big miss costs the full morale');
+  o = run(3, { out: 5 });
+  eq(o.x.state, 'void', 'an injury excuses a missed promise');
+  FM.S = r.S;
+  FM.News.add = r.add;
+  FM.W.userClub = r.uc;
+  FM.W.squad = r.sq;
+  FM.W.hasTrait = r.ht;
+  FM.W.name = r.name;
+}
+
+// ---- commentary at kick-off recalls the last meeting ----
+{
+  const realS = FM.S,
+    realClub = FM.clubOf;
+  FM.S = {
+    records: { h2h: { 'a|b': { p: 3, w: 2, d: 0, l: 1, gf: 5, ga: 3, last: [[2029, 2, 1, 1, 'L', 0]] } } },
+    comps: { L: { type: 'league' } },
+    clubs: { a: { name: 'Albion' }, b: { name: 'Bridge' } },
+  };
+  const line = FM.Records.meetingLine('a', 'b');
+  ok(line.includes('2029') && line.includes('Albion won 2–1'), 'the last meeting is recalled with its score');
+  ok(line.includes('won 2, drawn 0 and lost 1'), 'a run of three meetings gives the record');
+  eq(FM.Records.meetingLine('a', 'z'), '', 'clubs that never met have no line');
+  FM.S = realS;
+  FM.clubOf = realClub;
+}
+
 // ---- pre-season camps: the price follows the club's size, and the tour never pays more than 40% of a year's revenue ----
 {
   const realRev = FM.Finance.revenue;
