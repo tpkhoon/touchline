@@ -161,6 +161,7 @@
     ['transfers', 'Transfers'],
     ['managers', 'Managers'],
     ['competitions', 'Competitions'],
+    ['clubs', 'Clubs'],
     ['international', 'International'],
     ['records', 'Records'],
   ];
@@ -178,6 +179,8 @@
     if (/international|national team|world championship|qualif|\bcaps?\b|summer finals|nations/i.test(t))
       out.push('international');
     if (/record/i.test(t)) out.push('records');
+    if (/takeover|taken over|administration|bankrupt|owner|stadium|ground|new kit|rebrand|merger|founded/i.test(t))
+      out.push('clubs');
     if (
       /\bwin|\bwon|champions|\bcup\b|title|promot|relegat|final|player of the month|crowned|trophy|league|round-up|hat-trick|shock|stun|giant-kill|derby/i.test(
         t,
@@ -1458,7 +1461,7 @@
         (f) => `<button class="chip ${T.formation === f ? 'on' : ''}" data-act="formation" data-v="${f}">${f}</button>`,
       )
       .join('')}</div>
-      <div class="row small dim" style="margin:-4px 2px 8px"><span>${D.shapeOf(T.formation)}</span><span>·</span><span>XI ${C.starText(U.avg(xi.filter(Boolean), (p) => p.ca))}</span><span>·</span><span>Familiarity ${Math.round(natCtx() ? FM.Intl.nationFam(c) : (T.fam ?? 60))}%</span><span class="grow"></span><button class="btn sm" data-act="autoXI">Auto-pick</button></div>
+      <div class="row small dim" style="margin:-4px 2px 8px"><span>${D.shapeOf(T.formation)}</span><span>·</span><span>XI ${C.starText(U.avg(xi.filter(Boolean), (p) => p.ca))}</span><span>·</span><span>Familiarity ${Math.round(natCtx() ? FM.Intl.nationFam(c) : (T.fam ?? 60))}%</span>${natCtx() && c.chem != null ? `<span>·</span><span>Chemistry ${Math.round(c.chem * 100)}%</span>` : ''}<span class="grow"></span><button class="btn sm" data-act="autoXI">Auto-pick</button></div>
       <div class="tpitch noswipe">${dots}</div>
       <div class="small dim center" style="margin:6px 0 12px">Tap a player to change him or his role. Orange ring = out of position. Bar = match fitness — auto-pick rests tired players.</div>
       <div class="card"><div class="h3">Build-up</div>${seg('buildup', D.BUILDUP)}
@@ -2086,7 +2089,7 @@
       ['details', own ? 'Mood and deal' : 'Details'],
     ];
     const body = { overview: secOverview, attrs: secAttrs, career: secCareer, details: secDetails }[tab] || secOverview;
-    return `<div class="pcard-hero" style="--c1:${U.heroShade(col)}"><div class="row" style="align-items:flex-start"><div class="grow"><div class="tiny b" style="opacity:.85;letter-spacing:1px;text-transform:uppercase">${p.clubId && p.no ? `#${p.no} · ` : ''}${D.POS_NAME[p.pos]}${altLine(p)} · ${p.foot} foot</div><div class="h1" style="margin-top:6px">${p.fn ? `${esc(p.fn)}<br>` : ''}${esc(p.ln)}</div>${own ? '' : `<div style="margin-top:6px">${UI.followBtn('player', p.id, true)}</div>`}<div class="small" style="margin-top:8px;opacity:.9">${natLink(`${C.flag(playsFor)} ${esc(D.NATIONS[playsFor].name)}`)} · <b title="International appearances">${p.intl && p.intl.caps ? `${p.intl.caps} cap${p.intl.caps === 1 ? '' : 's'}` : 'Uncapped'}</b>${p.nat2 && D.NATIONS[otherNat] ? ` · <span title="${p.alleg ? 'Has chosen to play for ' + esc(D.NATIONS[playsFor].name) : p.natur && p.natur.code === otherNat ? 'Naturalised in ' + p.natur.year : 'Eligible through family'}">${C.flag(otherNat)} ${esc(D.NATIONS[otherNat].name)} (${FM.Intl.uncapped(p) ? 'eligible' : 'not available: capped'})</span>` : ''}<br>${age} yrs${p.heritage && D.HERITAGE_LABEL[p.heritage] ? ` · ${esc(D.HERITAGE_LABEL[p.heritage])} heritage` : ''}${c ? ` · <span class="tap" data-act="clubView" data-id="${c.id}" style="text-decoration:underline dotted">${esc(c.name)}</span>` : ''}</div></div>${c ? `<span class="tap" data-act="clubView" data-id="${c.id}">${C.crest(c, 48)}</span>` : ''}</div>
+    return `<div class="pcard-hero" style="--c1:${U.heroShade(col)}"><div class="row" style="align-items:flex-start"><div class="grow"><div class="tiny b" style="opacity:.85;letter-spacing:1px;text-transform:uppercase">${p.clubId && p.no ? `#${p.no} · ` : ''}${D.POS_NAME[p.pos]}${altLine(p)} · ${p.foot} foot</div><div class="h1" style="margin-top:6px">${p.fn ? `${esc(p.fn)}<br>` : ''}${esc(p.ln)}</div>${W.nickname(p) && (own || v.k >= 40) ? `<div class="small" style="margin-top:4px;opacity:.9">&ldquo;${esc(W.nickname(p))}&rdquo;</div>` : ''}${own ? '' : `<div style="margin-top:6px">${UI.followBtn('player', p.id, true)}</div>`}<div class="small" style="margin-top:8px;opacity:.9">${natLink(`${C.flag(playsFor)} ${esc(D.NATIONS[playsFor].name)}`)} · <b title="International appearances">${p.intl && p.intl.caps ? `${p.intl.caps} cap${p.intl.caps === 1 ? '' : 's'}` : 'Uncapped'}</b>${p.nat2 && D.NATIONS[otherNat] ? ` · <span title="${p.alleg ? 'Has chosen to play for ' + esc(D.NATIONS[playsFor].name) : p.natur && p.natur.code === otherNat ? 'Naturalised in ' + p.natur.year : 'Eligible through family'}">${C.flag(otherNat)} ${esc(D.NATIONS[otherNat].name)} (${FM.Intl.uncapped(p) ? 'eligible' : 'not available: capped'})</span>` : ''}<br>${age} yrs${p.heritage && D.HERITAGE_LABEL[p.heritage] ? ` · ${esc(D.HERITAGE_LABEL[p.heritage])} heritage` : ''}${c ? ` · <span class="tap" data-act="clubView" data-id="${c.id}" style="text-decoration:underline dotted">${esc(c.name)}</span>` : ''}</div></div>${c ? `<span class="tap" data-act="clubView" data-id="${c.id}">${C.crest(c, 48)}</span>` : ''}</div>
       <div class="row" style="margin-top:14px;gap:14px"><div><div class="tiny" style="opacity:.75">RATING</div>${C.playerStars(p)}<div class="tiny" style="opacity:.85" title="Stars are measured against ${esc(S().comps[W.refComp()].name)}, the league you manage in: three and a half is a typical starter there, five among the best. In a lower league the same player rates higher. The faded stars are his potential.">${C.playerOverall(p)} in the ${esc(S().comps[W.refComp()].name)}${(own || v.k >= 40) && C.posOveralls(p) ? ` · ${C.posOveralls(p)}` : ''}${own && p.pa0 !== undefined && Math.abs(p.pa - p.pa0) >= 4 ? ` · <span title="His potential has ${p.pa > p.pa0 ? 'risen' : 'fallen'} since we first assessed him" style="color:${p.pa > p.pa0 ? '#9be37a' : '#ff9d9d'}">potential ${p.pa > p.pa0 ? '▲' : '▼'}</span>` : ''}</div></div><div><div class="tiny" style="opacity:.75">VALUE</div><b>${own || v.k >= 30 ? U.money(p.value) : '?'}</b></div><div><div class="tiny" style="opacity:.75">WAGE</div><b>${own || v.k >= 30 ? U.money(p.wage) + '/wk' : '?'}</b></div>${own ? `<div><div class="tiny" style="opacity:.75">MORALE</div><b>${UI.moodFace(me)} ${ml}</b></div>` : ''}</div></div>
       <div class="row small" style="margin:10px 2px 0;gap:8px" title="How well known he is, 1 to 99: his ability, caps, honours, games played and the club he plays for"><span class="dim">Reputation</span><b>${W.repLabel(W.rep(p))}</b><div class="grow">${C.bar(W.rep(p), 'var(--acc2)')}</div><span class="dim">${W.rep(p)}</span></div>
       <div class="sp"></div>
@@ -4294,7 +4297,7 @@
     const [t1, t2, t3] = person(top, `${top ? top.goals : 0} goals`),
       [m1, , m3] = person(most, `${most ? most.apps : 0} games`);
     return `<div class="card"><div class="row"><div class="h3 grow">Club records</div><span class="tiny dim">matches & transfers since ${since}</span></div>
-      ${row('Biggest win', w1, w2)}${row('Heaviest defeat', l1, l2)}${row('Record signing', s1, s2, s3)}${row('Record sale', o1, o2, o3)}${row('Top scorer', t1, t2, t3)}${row('Most appearances', m1, '', m3)}</div>`;
+      ${row('Biggest win', w1, w2)}${row('Heaviest defeat', l1, l2)}${r.unbeaten ? row('Longest unbeaten run', `${U.plural(r.unbeaten.n, 'game')}`, `${r.unbeaten.year}${r.run >= r.unbeaten.n ? ' · still going' : ''}`) : ''}${row('Record signing', s1, s2, s3)}${row('Record sale', o1, o2, o3)}${row('Top scorer', t1, t2, t3)}${row('Most appearances', m1, '', m3)}</div>`;
   };
   // The ground's story: opened, capacity changes over the save
   UI.stadiumCard = function (c) {

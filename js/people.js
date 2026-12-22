@@ -812,6 +812,20 @@
       .filter(Boolean);
     const yes = voices.filter((v) => v.says),
       no = voices.filter((v) => !v.says);
+    // Everyone agrees and he is ready: one voice says so in the feed, and no decision is asked for
+    if (yes.length >= 2 && !no.length && ready) {
+      const v = yes.slice().sort((x, y) => y.st.ability - x.st.ability)[0];
+      (u().debates = u().debates || []).push({ pid: p.id, year: s.year, voice: v.k, judged: true });
+      FM.News.add({
+        type: 'dressing',
+        title: `${ROLE[v.k]} backs ${W.name(p)} for the first team`,
+        body: `${v.st.fn} ${v.st.ln}: "${U.pick(SAY_UP)}" The rest of your staff see it the same way.`,
+        pid: p.id,
+        clubId: c.id,
+        quiet: true,
+      });
+      return;
+    }
     if (!yes.length || !no.length) return;
     const a = U.pick(yes),
       b = U.pick(no),

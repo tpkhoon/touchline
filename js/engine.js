@@ -554,6 +554,13 @@
         mid *= f;
         def *= f;
       }
+      // A national side's chemistry: the more of the same players it picks game after game, the better they play together (up to 2% either way)
+      if (sd.club.sim === 'nation' && sd.club.chem != null) {
+        const ch = 1 + (sd.club.chem - 0.5) * 0.04;
+        att *= ch;
+        mid *= ch;
+        def *= ch;
+      }
       const cb = FM.Matchday.capBoost(capt) * FM.managerBoost(sd.club, sd.user);
       att *= cb;
       mid *= cb;
@@ -1183,6 +1190,12 @@
         big: xg >= 0.12 || outcome === 'goal' || (sp === 'fk' && outcome === 'saved'),
       };
       if (sp) ev.sp = sp;
+      // a goal from open play that ends a long passing move (patient build-ups only): the passes it took, for the commentary
+      if (outcome === 'goal' && !sp && ['through', 'cross', 'cutback'].includes(type)) {
+        const P = Match.PASSING[sd.tactic.buildup],
+          tail = { Possession: 7, Short: 4 }[sd.tactic.buildup];
+        if (P && tail) ev.moves = Math.floor(U.rand(P.n[0], P.n[1] + 1 + tail));
+      }
       if (cor) ev.zone = cor.zone; // (where the corner went: for the commentary)
       if (howler) {
         ev.err = gk.p.id;
@@ -2045,7 +2058,11 @@
         };
         return U.pick(K[ev.outcome]);
       }
-      return U.pick(T[ev.type][ev.outcome]);
+      const line = U.pick(T[ev.type][ev.outcome]);
+      // now and then a goal by a player the fans have a nickname for says so (the same names as on his profile)
+      const nick = ev.outcome === 'goal' && W.nickname ? W.nickname(p) : '';
+      const tail = nick && Math.random() < 0.15 ? ` ${nick}, as the fans call him.` : '';
+      return (ev.moves >= 9 ? `A ${ev.moves}-pass move ends it. ${line}` : line) + tail;
     },
   };
 
@@ -2295,6 +2312,21 @@
                   op.mods.att -= 0.04;
                   sd.mods.att -= 0.02;
                   return `Two players stay close to ${W.short(mp)}.`;
+                },
+              },
+              {
+                label: 'Man-mark him',
+                desc: 'A midfielder follows him everywhere: their attack ↓, our midfield ↓',
+                apply: () => {
+                  const marker = m
+                    .onPitch(sd)
+                    .filter((x) => sd.slots[x.i].t === 'CM' || sd.slots[x.i].t === 'DM')
+                    .sort((a, b) => (b.p.attrs.tackling || 0) - (a.p.attrs.tackling || 0))[0];
+                  op.mods.att -= 0.05;
+                  sd.mods.mid -= 0.03;
+                  return marker
+                    ? `${W.short(marker.p)} is told to follow ${W.short(mp)} wherever he goes.`
+                    : `A midfielder is told to follow ${W.short(mp)} wherever he goes.`;
                 },
               },
               { label: 'Carry on', apply: () => 'You back your players.' },

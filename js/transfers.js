@@ -76,9 +76,21 @@
       ? `${W.name(p)} joined ${c ? c.name : 'his club'} ${U.plural(Math.max(0, r.since), 'day')} ago and will not hear of another move until ${r.lifts}.`
       : '';
   };
+  // What your club's name adds to the price: a derby rival (or a club you have a rivalry with) asks more of you, and a hot streak lifts the bidding
+  T.askExtra = function (p) {
+    const c = p.clubId && FM.S.clubs[p.clubId],
+      me = FM.S.user && FM.S.user.clubId;
+    let f = 1;
+    if (c && me) {
+      if (c.rival === me || FM.S.clubs[me].rival === c.id) f *= 1.2;
+      else if (FM.Records.heated(c.id, me)) f *= 1.1;
+    }
+    if (p.form && p.form.length >= 5 && U.avg(p.form.slice(-5)) >= 7.5) f *= 1.08;
+    return f;
+  };
   T.userAsk = (p) => {
     const rule = T.moveRule(p);
-    return U.roundMoney(T.askPrice(p) * T.dirFactor() * (rule && rule.premium ? T.SETTLED_PREMIUM : 1));
+    return U.roundMoney(T.askPrice(p) * T.askExtra(p) * T.dirFactor() * (rule && rule.premium ? T.SETTLED_PREMIUM : 1));
   };
   T.wageDemand = function (p, toClub) {
     // (he asks for a rise on what he earns, but not more than the club pays for his ability by much: a star coming down a division
@@ -787,8 +799,36 @@
   T.VETERAN_LEAGUES = { US1: 4, JP1: 2, MX1: 2, AU1: 1.5, KR1: 1.5, TR1: 2, TH1: 1, GR1: 1.2 };
   T.BLOCKBUSTER = 0.3; // star moves between giants, per league-day tuned on 110 clubs
   T.MARQUEE = 1.8; // marquee raids per league-day tuned on 110 clubs (was 0.6, and always the single best player)
+  // The end of a rumour (Stories.rumour): a week or three later the club signs the player, or the talks collapse. Quiet
+  // when it is neither your club nor your player.
+  T.sagas = function () {
+    const S = FM.S,
+      all = S.sagas || [];
+    if (!all.length) return;
+    const due = all.filter((x) => x.y !== S.year || x.due <= S.day);
+    if (!due.length) return;
+    S.sagas = all.filter((x) => !due.includes(x));
+    for (const x of due) {
+      const p = S.players[x.pid],
+        c = S.clubs[x.cid];
+      if (!p || p.retired || !c || p.clubId === c.id || p.loan || W.ownPlayer(p) || T.isSettled(p)) continue;
+      const fee = U.roundMoney(T.askPrice(p) * premium(p, c)),
+        sq = W.squad(c.id);
+      if (Math.random() < 0.55 && c.budget >= fee && sq.length < W.squadTarget(c) + 3 && T.regCheck(c)(p)) {
+        T.execute(p, c.id, fee, T.wageDemand(p, c));
+      } else if (W.isUser(p.clubId || '') || W.isUser(c.id))
+        FM.News.add({
+          type: 'rumour',
+          title: `${c.name} drop their interest in ${W.name(p)}`,
+          body: 'Talks have gone cold, and the club is said to have moved on.',
+          pid: p.id,
+          clubId: c.id,
+        });
+    }
+  };
   T.aiWindow = function (share = 1) {
     const S = FM.S;
+    T.sagas();
     const full = Object.values(S.clubs).filter((c) => (c.sim === 'full' || c.sim === 'light') && !W.isUserSide(c.id));
     const market = [];
     for (const id in S.players) {

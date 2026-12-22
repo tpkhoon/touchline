@@ -890,6 +890,32 @@
     if (Sea.isIcon(p) && Math.random() < Sea.VET.icon) return true;
     return gap >= a - Sea.VET.gapAge || Math.random() < (c.sim === 'minimal' ? 0.4 : Sea.VET.chance);
   };
+  // A club's greatest servants sometimes have the ground named after them when they retire: 250 games or more for one club,
+  // a club that has not renamed its ground before. The old name is kept (stadium.was); only your own club's is in the news.
+  Sea.groundNamedAfter = function (p) {
+    const S = FM.S,
+      sp = p.career.spells.reduce(
+        (best, s) => {
+          const apps = p.career.spells.filter((x) => x.c === s.c).reduce((a, x) => a + x.apps, 0);
+          return apps > best.apps ? { c: s.c, apps } : best;
+        },
+        { c: null, apps: 0 },
+      );
+    const c = sp.c && S.clubs[sp.c];
+    if (!c || !c.stadium || c.stadium.was || sp.apps < 250 || Math.random() >= 0.2) return null;
+    const st = FM.Records.stadium(c);
+    st.hist.push([S.year, `Renamed after ${p.fn} ${p.ln}`, st.cap]); // (the ground's history, beside its expansions)
+    c.stadium.was = c.stadium.name;
+    c.stadium.name = `${p.fn} ${p.ln} Stadium`;
+    if (W.isUser(c.id))
+      FM.News.add({
+        type: 'club',
+        title: `${c.stadium.was} is renamed after ${W.name(p)}`,
+        body: `${c.name} honour ${p.fn} ${p.ln} (${U.plural(sp.apps, 'game')} for the club) by naming the ground after him.`,
+        clubId: c.id,
+      });
+    return c.stadium.name;
+  };
   Sea.retire = function (p) {
     const S = FM.S;
     p.retired = true;
@@ -901,6 +927,7 @@
       S.retired.push(entry);
       FM.Stories.retirement(p);
       if (entry.great && FM.Media) FM.Media.addPundit(p, entry);
+      Sea.groundNamedAfter(p);
     }
     delete S.players[p.id];
   };

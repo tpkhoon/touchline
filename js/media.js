@@ -587,6 +587,122 @@
         ],
       };
     },
+    // the world remembers: a promise that was broken
+    (c) => {
+      const s = FM.S;
+      const x = ((s.user && s.user.promises) || []).find(
+        (y) =>
+          y.state === 'broken' &&
+          !y.minor &&
+          y.year >= s.year - 1 &&
+          s.players[y.pid] &&
+          s.players[y.pid].clubId === c.id,
+      );
+      if (!x) return null;
+      const p = s.players[x.pid];
+      return {
+        body: `You promised ${W.name(p)} ${FM.People.PROMISE[x.type].label.toLowerCase()} and it did not happen. Can your players trust your word?`,
+        pid: p.id,
+        choices: [
+          {
+            label: 'I got that wrong',
+            fx: { player: 6, morale: 1, board: -1 },
+            reply: `${W.short(p)} appreciates the honesty; the dressing room notes it.`,
+          },
+          {
+            label: 'Circumstances changed',
+            fx: { board: 1, player: -2 },
+            reply: 'It sounds like an excuse to the player concerned.',
+          },
+          { label: 'That stays private', fx: { fans: -1 }, reply: 'The papers fill the silence themselves.' },
+        ],
+      };
+    },
+    // the world remembers: a good player sold this season
+    (c) => {
+      const log = (FM.S.seasonLog && FM.S.seasonLog.transfers) || [];
+      const t = log
+        .filter((x) => x.from === c.id && !x.loan && x.fee > 0 && FM.S.players[x.pid] && FM.S.players[x.pid].ca >= 68)
+        .sort((a, b) => b.fee - a.fee)[0];
+      const to = t && FM.S.clubs[t.to];
+      if (!to) return null;
+      const p = FM.S.players[t.pid];
+      return {
+        body: `You sold ${W.name(p)} to ${to.name} this season. Was that a mistake?`,
+        choices: [
+          { label: 'The price was right', fx: { board: 3, fans: -2 }, reply: 'The board approve. Some fans do not.' },
+          { label: 'He wanted to go', fx: { fans: 1, morale: 1 }, reply: 'A fair account, kindly received.' },
+          { label: 'We will replace him', fx: { fans: 2, board: -1 }, reply: 'The fans wait for the name.' },
+        ],
+      };
+    },
+    // the world remembers: last season's trophy, or last season's relegation
+    (c) => {
+      const h = ((FM.S.user && FM.S.user.history) || []).filter((x) => x.club === c.id && x.year === FM.S.year - 1)[0];
+      if (!h) return null;
+      if (h.trophies && h.trophies.length)
+        return {
+          body: `${h.trophies[0]} last season. Can ${c.name} do it again?`,
+          choices: [
+            { label: 'We want more', fx: { fans: 3, morale: 2, board: 1 }, reply: 'The fans love the hunger.' },
+            { label: 'One game at a time', fx: { board: 1, morale: 1 }, reply: 'Careful, and well received.' },
+            {
+              label: 'Others have their turn now',
+              fx: { fans: -2, morale: -2 },
+              reply: 'A joke that lands badly in the dressing room.',
+            },
+          ],
+        };
+      if (h.relegated)
+        return {
+          body: `${c.name} went down last season. Is the club ready to bounce straight back?`,
+          choices: [
+            {
+              label: 'We will go back up',
+              fx: { fans: 4, board: -1 },
+              reply: 'The fans want it. The board want it delivered.',
+            },
+            { label: 'It is a rebuild', fx: { board: 2, fans: -1 }, reply: 'Honest, if a little deflating.' },
+            { label: 'Ask me in the spring', fx: { board: 1 }, reply: 'A sensible answer.' },
+          ],
+        };
+      return null;
+    },
+    // the world remembers: a final lost last season
+    (c) => {
+      const e = (FM.S.archive || []).filter((x) => x.year === FM.S.year - 1)[0];
+      const cup = e && e.cups && Object.values(e.cups).find((x) => x.runnerUp === c.id && x.winner !== c.id);
+      if (!cup || !FM.S.clubs[cup.winner]) return null;
+      return {
+        body: `${c.name} lost the ${cup.name} final to ${FM.S.clubs[cup.winner].name} last season. Does it still hurt?`,
+        choices: [
+          { label: 'We want that final back', fx: { fans: 3, morale: 1 }, reply: 'The fans love the edge in it.' },
+          { label: 'We learned from it', fx: { board: 1, morale: 1 }, reply: 'A mature answer.' },
+          { label: 'It is in the past', fx: { fans: -1 }, reply: 'Some supporters wanted more feeling.' },
+        ],
+      };
+    },
+    // the world remembers: a heavy defeat by the next opponent
+    (c) => {
+      const fx = FM.Season.userFixture();
+      if (!fx) return null;
+      const opp = fx.h === c.id ? fx.a : fx.h;
+      const h = FM.S.records && FM.S.records.h2h[`${c.id}|${opp}`];
+      const last = h && h.last[0];
+      if (!last || last[2] - last[1] < 3 || last[0] < FM.S.year - 2 || !FM.S.clubs[opp]) return null;
+      return {
+        body: `You lost ${last[1]}–${last[2]} to ${FM.S.clubs[opp].name} in ${last[0]}. Is this a chance for revenge?`,
+        choices: [
+          {
+            label: 'We have not forgotten',
+            fx: { fans: 3, morale: 1, board: -1 },
+            reply: 'The fans love the edge in it.',
+          },
+          { label: 'A different team now', fx: { board: 2 }, reply: 'Calm and sensible.' },
+          { label: 'Every game is new', fx: { morale: 1 }, reply: 'The standard answer, politely received.' },
+        ],
+      };
+    },
   ];
 
   // ---------- Headlines ----------

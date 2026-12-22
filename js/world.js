@@ -34,6 +34,25 @@
         : `${base.split(' ')[0]} Football Alliance`;
     return first === base ? `${base.split(' ')[0]} Football Alliance` : first;
   };
+  // A nickname the fans give a great player: only the very best (or a very good player who has done it for years) earn one, worked
+  // out from his id and position so it is the same every time. Shown on his profile.
+  W.NICKNAMES = {
+    GK: ['The Wall', 'The Cat', 'The Spider'],
+    CB: ['The Rock', 'The Colossus', 'The General'],
+    FB: ['The Engine', 'The Shuttle', 'The Railway'],
+    WB: ['The Engine', 'The Shuttle', 'The Railway'],
+    DM: ['The Destroyer', 'The Anchor', 'The Hoover'],
+    CM: ['The Conductor', 'The Metronome', 'The Heartbeat'],
+    WM: ['The Workhorse', 'The Flyer', 'The Craftsman'],
+    AM: ['The Magician', 'The Maestro', 'The Wizard'],
+    W: ['The Flash', 'The Wizard', 'The Rocket'],
+    ST: ['The Predator', 'The Sniper', 'The Executioner'],
+  };
+  W.nickname = (p) => {
+    if (!p || p.retired || !(p.ca >= 79 || (p.ca >= 75 && W.age(p) >= 29))) return '';
+    const list = W.NICKNAMES[p.pos];
+    return list ? list[U.hash(String(p.id)) % list.length] : '';
+  };
   W.name = (p) => (famFirst(p) ? `${p.ln} ${p.fn}` : p.fn ? `${p.fn} ${p.ln}` : p.ln);
   // Known by one name: about one player in eight in the nations with two surnames (Spain and Latin America; Brazil and Portugal have their
   // own one-word names, below) goes by his first name or a nickname of it (Paco, Nacho, Rodri). Worked out from his name and his id, so it

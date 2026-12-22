@@ -1396,8 +1396,287 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
   ok(line.includes('2029') && line.includes('Albion won 2–1'), 'the last meeting is recalled with its score');
   ok(line.includes('won 2, drawn 0 and lost 1'), 'a run of three meetings gives the record');
   eq(FM.Records.meetingLine('a', 'z'), '', 'clubs that never met have no line');
+  FM.S.archive = [{ year: 2027, cups: { lc: { name: 'League Cup', winner: 'b', runnerUp: 'a' } } }];
+  ok(
+    FM.Records.meetingLine('a', 'b').includes('League Cup final in 2027, and Bridge won it'),
+    'a past final between the two is named',
+  );
+  ok(FM.Records.meetingLine('a', 'z') === '', 'a final between others is not');
   FM.S = realS;
   FM.clubOf = realClub;
+}
+
+// ---- a club's longest unbeaten run ----
+{
+  const real = FM.S;
+  FM.S = {
+    year: 2031,
+    comps: { L: { type: 'league' } },
+    clubs: { a: { id: 'a', name: 'Albion', sim: 'full' }, b: { id: 'b', name: 'Bridge', sim: 'minimal' } },
+    records: { since: 2030, clubs: {}, h2h: {}, heat: {}, world: {} },
+  };
+  const play = (hg, ag) => FM.Records.onMatch({ id: 'f', comp: 'L', h: 'a', a: 'b' }, { hg, ag });
+  for (let i = 0; i < 7; i++) play(1, 0);
+  eq(FM.S.records.clubs.a.unbeaten.n, 7, 'seven games without defeat is a run of seven');
+  play(0, 2);
+  eq(FM.S.records.clubs.a.run, 0, 'a defeat ends the run');
+  for (let i = 0; i < 3; i++) play(2, 2);
+  eq(FM.S.records.clubs.a.unbeaten.n, 7, 'a shorter run does not replace the record');
+  FM.S = real;
+}
+
+// ---- a rumour ends in a signing or a collapse ----
+{
+  const real = {};
+  for (const k of ['S']) real[k] = FM[k];
+  const T = FM.Transfers,
+    keep = { ex: T.execute, ask: T.askPrice, wd: T.wageDemand, rc: T.regCheck, set: T.isSettled, own: FM.W.ownPlayer };
+  const signed = [];
+  T.execute = (p, to) => signed.push([p.id, to]);
+  T.askPrice = () => 1e6;
+  T.wageDemand = () => 1e4;
+  T.regCheck = () => () => true;
+  T.isSettled = () => false;
+  FM.W.ownPlayer = () => false;
+  FM.S = {
+    year: 2031,
+    day: 10,
+    players: { p1: { id: 'p1', clubId: 'b' } },
+    clubs: { a: { id: 'a', name: 'Albion', rep: 60, budget: 1e9 }, b: { id: 'b', name: 'Bridge', rep: 40 } },
+    sagas: [{ pid: 'p1', cid: 'a', due: 20, y: 2031 }],
+  };
+  const realSquad = FM.W.squad;
+  FM.W.squad = () => [];
+  const sq = FM.W.squadTarget;
+  FM.W.squadTarget = () => 25;
+  T.sagas();
+  eq(FM.S.sagas.length, 1, 'a rumour not yet due stays open');
+  FM.S.day = 21;
+  for (let i = 0; i < 60 && !signed.length; i++) {
+    FM.S.sagas = [{ pid: 'p1', cid: 'a', due: 20, y: 2031 }];
+    T.sagas();
+  }
+  ok(signed.length === 1 && signed[0][1] === 'a', 'a rumour that is due can end in the signing');
+  eq(FM.S.sagas.length, 0, 'and it is closed');
+  Object.assign(T, {
+    execute: keep.ex,
+    askPrice: keep.ask,
+    wageDemand: keep.wd,
+    regCheck: keep.rc,
+    isSettled: keep.set,
+  });
+  FM.W.ownPlayer = keep.own;
+  FM.W.squadTarget = sq;
+  FM.W.squad = realSquad;
+  FM.S = real.S;
+}
+
+// ---- a ground named after a retiring legend ----
+{
+  const real = { S: FM.S, add: FM.News.add, isUser: FM.W.isUser },
+    news = [];
+  FM.News.add = (n) => news.push(n);
+  FM.W.isUser = (id) => id === 'a';
+  const mk = (apps) => ({ fn: 'Ray', ln: 'Cole', career: { spells: [{ c: 'a', apps }] } });
+  FM.S = {
+    clubs: {
+      a: {
+        id: 'a',
+        name: 'Albion',
+        stadium: { name: 'Old Ground', cap: 20000, opened: 1950, hist: [[2000, 'Capacity', 20000]] },
+      },
+    },
+  };
+  for (let i = 0; i < 80 && !FM.S.clubs.a.stadium.was; i++) FM.Season.groundNamedAfter(mk(100));
+  ok(!FM.S.clubs.a.stadium.was, 'a player with under 250 games does not get the ground');
+  for (let i = 0; i < 80 && !FM.S.clubs.a.stadium.was; i++) FM.Season.groundNamedAfter(mk(300));
+  eq(FM.S.clubs.a.stadium.name, 'Ray Cole Stadium', 'a long-serving player can have the ground named after him');
+  eq(FM.S.clubs.a.stadium.was, 'Old Ground', 'the old name is kept');
+  ok(FM.S.clubs.a.stadium.hist[1][1].includes('Ray Cole'), "the ground's history records the renaming");
+  ok(news.length === 1, 'your own club hears of it in the feed');
+  for (let i = 0; i < 80; i++)
+    FM.Season.groundNamedAfter({ fn: 'Tom', ln: 'Bell', career: { spells: [{ c: 'a', apps: 400 }] } });
+  eq(FM.S.clubs.a.stadium.name, 'Ray Cole Stadium', 'a ground is renamed only once');
+  FM.S = real.S;
+  FM.News.add = real.add;
+  FM.W.isUser = real.isUser;
+}
+
+// ---- press questions that refer back ----
+{
+  const real = { S: FM.S, uf: FM.Season.userFixture };
+  FM.S = {
+    year: 2031,
+    clubs: { a: { id: 'a' }, b: { id: 'b', name: 'Bridge' } },
+    players: {},
+    user: { promises: [] },
+    records: { h2h: { 'a|b': { last: [[2030, 0, 4, 1, 'L', 0]] } } },
+  };
+  FM.Season.userFixture = () => ({ h: 'a', a: 'b' });
+  const qs = FM.Media.PRESS_BANK.map((f) => {
+    try {
+      return f({ id: 'a', recent: [], budget: 0 });
+    } catch {
+      return null;
+    }
+  }).filter(Boolean);
+  ok(
+    qs.some((q) => q.body.includes('0–4 to Bridge in 2030')),
+    'a heavy defeat by the next opponent comes up in the press',
+  );
+  FM.S.records.h2h['a|b'].last = [[2030, 1, 2, 1, 'L', 0]];
+  ok(
+    !FM.Media.PRESS_BANK.some((f) => {
+      try {
+        const q = f({ id: 'a', recent: [], budget: 0 });
+        return q && q.body.includes('to Bridge');
+      } catch {
+        return false;
+      }
+    }),
+    'a narrow defeat does not',
+  );
+  FM.S.records.h2h['a|b'].last = [];
+  FM.S.user.history = [{ year: 2030, club: 'a', trophies: ['League Cup'], relegated: false }];
+  const ask = () =>
+    FM.Media.PRESS_BANK.map((f) => {
+      try {
+        return f({ id: 'a', name: 'Albion', recent: [], budget: 0 });
+      } catch {
+        return null;
+      }
+    }).filter(Boolean);
+  ok(
+    ask().some((q) => q.body.startsWith('League Cup last season')),
+    "last season's trophy comes up in the press",
+  );
+  FM.S.user.history = [{ year: 2030, club: 'a', trophies: [], relegated: true }];
+  ok(
+    ask().some((q) => q.body.includes('went down last season')),
+    "last season's relegation comes up in the press",
+  );
+  FM.S.seasonLog = { transfers: [{ pid: 'p9', from: 'a', to: 'b', fee: 5e6 }] };
+  FM.S.players.p9 = { ca: 75, fn: 'Ray', ln: 'Cole', nat: 'ENG' };
+  ok(
+    ask().some((q) => q.body.includes('to Bridge this season')),
+    'a good player sold this season comes up in the press',
+  );
+  FM.S.players.p9.ca = 50;
+  ok(!ask().some((q) => q.body.includes('to Bridge this season')), 'a minor sale does not');
+  const pl = { fn: 'Ray', ln: 'Cole', nat: 'ENG' };
+  const goal = (moves) =>
+    FM.Commentary.chance({ type: 'cutback', outcome: 'goal', side: 0, moves }, pl, pl, pl, {
+      sides: [{ club: { name: 'A' } }],
+    });
+  ok(goal(11).startsWith('A 11-pass move ends it.'), 'a long passing move is told in the goal commentary');
+  ok(!goal(5).includes('pass move'), 'a short one is not');
+  const star = { ...pl, id: 'x1', ca: 88, pos: 'ST', born: 1990, retired: false };
+  const starGoal = () =>
+    FM.Commentary.chance({ type: 'cutback', outcome: 'goal', side: 0 }, star, pl, pl, {
+      sides: [{ club: { name: 'A' } }],
+    });
+  let told = 0;
+  for (let i = 0; i < 300; i++) if (starGoal().includes('as the fans call him')) told++;
+  ok(told > 10 && told < 120, 'a goal by a nicknamed player sometimes says so');
+  ok(!goal(5).includes('fans call him'), 'a player without a nickname never does');
+  FM.S.archive = [{ year: FM.S.year - 1, cups: { lc: { name: 'League Cup', winner: 'b', runnerUp: 'a' } } }];
+  ok(
+    ask().some((q) => q.body.includes('lost the League Cup final to Bridge')),
+    'a lost final comes up in the press',
+  );
+  FM.S.archive = [{ year: FM.S.year - 2, cups: { lc: { name: 'League Cup', winner: 'b', runnerUp: 'a' } } }];
+  ok(!ask().some((q) => q.body.includes('lost the')), 'an older lost final does not');
+  FM.S.archive = [];
+  FM.S.user.history = [{ year: 2028, club: 'a', trophies: ['League Cup'] }];
+  ok(!ask().some((q) => q.body.includes('last season')), 'an older season does not');
+  FM.S = real.S;
+  FM.Season.userFixture = real.uf;
+}
+
+// ---- nicknames: only the very best, and always the same ----
+{
+  const star = { id: 'p77', pos: 'ST', ca: 85, byear: FM.S ? 0 : 0 };
+  const realAge = FM.W.age;
+  FM.W.age = () => 25;
+  const n = FM.W.nickname(star);
+  ok(FM.W.NICKNAMES.ST.includes(n), "a star striker gets a striker's nickname");
+  eq(FM.W.nickname(star), n, 'the nickname is always the same');
+  eq(FM.W.nickname({ id: 'p78', pos: 'ST', ca: 70 }), '', 'an ordinary player has none');
+  eq(FM.W.nickname({ id: 'p79', pos: 'ST', ca: 76 }), '', 'a very good young player has none yet');
+  FM.W.age = () => 31;
+  ok(FM.W.nickname({ id: 'p79', pos: 'ST', ca: 76 }) !== '', 'a very good veteran has one');
+  FM.W.age = realAge;
+}
+
+// ---- staff who all agree speak once in the feed ----
+{
+  const r = {
+    S: FM.S,
+    add: FM.News.add,
+    uc: FM.W.userClub,
+    sq: FM.W.squad,
+    lf: FM.W.levelFor,
+    sg: FM.Staff.get,
+    age: FM.W.age,
+    name: FM.W.name,
+  };
+  const feed = [];
+  const p = { id: 'y1', team: 'u21', ca: 70, pa: 80, loan: null };
+  FM.S = { year: 2030, news: [], user: { sacked: false, debates: [] } };
+  FM.News.add = (n) => feed.push(n.title);
+  FM.W.userClub = () => ({ id: 'c1', rep: 50 });
+  FM.W.squad = () => [p];
+  FM.W.levelFor = () => 70;
+  FM.W.age = () => 18;
+  FM.W.name = () => 'Mace';
+  FM.Staff.get = () => ({ vacant: false, personality: 'Ambitious', ability: 10, fn: 'Ann', ln: 'Lee' });
+  for (let i = 0; i < 600 && !feed.length; i++) FM.People.staffDebate(); // (a few days in a hundred raise it)
+  ok(feed.length === 1 && feed[0].includes('backs Mace'), 'staff who all agree back a ready youngster in the feed');
+  for (let i = 0; i < 600; i++) FM.People.staffDebate();
+  eq(feed.length, 1, 'he is not backed twice in a year');
+  FM.S = r.S;
+  FM.News.add = r.add;
+  FM.W.userClub = r.uc;
+  FM.W.squad = r.sq;
+  FM.W.levelFor = r.lf;
+  FM.Staff.get = r.sg;
+  FM.W.age = r.age;
+  FM.W.name = r.name;
+}
+
+// ---- the price depends on who is asking ----
+{
+  const r = { S: FM.S, heated: FM.Records.heated };
+  FM.S = {
+    user: { clubId: 'me' },
+    clubs: { me: { id: 'me', rival: 'rv' }, rv: { id: 'rv', rival: 'me' }, ot: { id: 'ot' } },
+  };
+  FM.Records.heated = () => false;
+  eq(FM.Transfers.askExtra({ clubId: 'ot', form: [] }), 1, 'an ordinary club asks the usual price');
+  eq(FM.Transfers.askExtra({ clubId: 'rv', form: [] }), 1.2, 'a derby rival asks a fifth more');
+  FM.Records.heated = () => true;
+  eq(FM.Transfers.askExtra({ clubId: 'ot', form: [] }), 1.1, 'a club with a rivalry asks a tenth more');
+  FM.Records.heated = () => false;
+  ok(
+    Math.abs(FM.Transfers.askExtra({ clubId: 'ot', form: [8, 8, 7.5, 8, 7.6] }) - 1.08) < 1e-9,
+    'a hot streak lifts the price',
+  );
+  FM.S = r.S;
+  FM.Records.heated = r.heated;
+}
+
+// ---- national-team chemistry follows how settled the eleven is ----
+{
+  const mk = (ids) => ({ club: t, mins: Object.fromEntries(ids.map((i) => [i, 90])) });
+  const t = { sim: 'nation' };
+  const A = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11'];
+  FM.Intl.noteChemistry(mk(A));
+  eq(t.chem, undefined, 'the first game sets no chemistry');
+  FM.Intl.noteChemistry(mk(A));
+  ok(t.chem > 0.5 && t.chem <= 1, 'the same eleven again builds chemistry');
+  const c1 = t.chem;
+  FM.Intl.noteChemistry(mk(['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9', 'b10', 'b11']));
+  ok(t.chem < c1, 'a new eleven loses chemistry');
 }
 
 // ---- pre-season camps: the price follows the club's size, and the tour never pays more than 40% of a year's revenue ----

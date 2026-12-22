@@ -2471,6 +2471,21 @@
     while (!m.finished) m.step();
     return m;
   };
+  // Chemistry: how much of the side that played last time played again (a share of the eleven who started, kept as a running figure
+  // from 0 to 1: a side that changes half its team every game drifts down, a settled one climbs). The engine reads it as up to 2%.
+  I.noteChemistry = function (sd) {
+    const t = sd.club;
+    if (!t || t.sim !== 'nation') return;
+    const xi = Object.keys(sd.mins || {})
+      .sort((a, b) => (sd.mins[b] || 0) - (sd.mins[a] || 0))
+      .slice(0, 11);
+    const prev = t.lastXI || [];
+    if (prev.length) {
+      const same = xi.filter((id) => prev.includes(id)).length / 11;
+      t.chem = U.clamp((t.chem ?? 0.5) * 0.6 + same * 0.4, 0, 1);
+    }
+    t.lastXI = xi;
+  };
   I.applyFixture = function (fx, m) {
     const s = S(),
       r = m.result(),
@@ -2489,6 +2504,7 @@
       label: fx.po,
       goals: r.goals.map((g) => ({ pid: g.pid, side: g.side, min: g.min })),
     };
+    m.sides.forEach((sd) => I.noteChemistry(sd));
     m.sides.forEach((sd, k) => {
       // each national team's games a year, so a player's share of them can be worked out (work permits use it)
       const gm = ((s.intlGames = s.intlGames || {})[sd.club.code] = s.intlGames[sd.club.code] || {});
@@ -2530,6 +2546,15 @@
         }
         if (first && (W.isUser(p.clubId) || W.age(p) <= 19 || W.isUserNation(sd.club.id)))
           FM.Stories.firstCap(p, sd.club, m.sides[1 - k].club);
+        // one of your own academy's, capped for the first time (even after he has left): a line in the feed
+        const mine = W.employed() && W.userClub();
+        if (first && mine && p.youth === mine.id)
+          FM.News.add({
+            type: 'club',
+            title: `${W.name(p)} is capped by ${sd.club.name}`,
+            body: `A product of the ${mine.name} academy wins his first cap against ${m.sides[1 - k].club.name}.`,
+            clubId: mine.id,
+          });
       }
     });
     r.goals.forEach((g) => {

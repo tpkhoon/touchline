@@ -1155,3 +1155,23 @@ Step 1 is done: the game installs to the home screen and plays offline (web app 
 - Rest defence as one choice: two, three or four players kept back when the side attacks (the tactics screen and the in-match sheet). Two adds a little attack and gives the other side more counter-attacks; four does the opposite. Measured over 600 matches the effect is small and bounded.
 - The opposition report gains a set-piece line (with an analytics department): their two likeliest headers from corners, and whether we or they are stronger in the air, with the answer.
 - Kick-off commentary recalls the last meeting between your club and the opponent, with the head-to-head record from three meetings.
+- Two press questions that look back: a promise you broke in the last year, and a heavy defeat by the club you play next.
+- Two more press questions that look back: last season's trophy (can you do it again) and last season's relegation (can you bounce back).
+- A press question about a good player sold this season (was it a mistake).
+- Great players carry a nickname on their profile (the Predator, the Rock, the Maestro), chosen by position and fixed for life.
+- The opposition report's danger man shows his nickname when he has one.
+- When all your staff agree a youngster is ready, one of them says so in the feed ("Sporting director backs Mace for the first team") instead of a debate; disagreements still ask you to decide.
+- Your asking prices depend on who you are: a derby rival asks 20% more, a rival-in-the-making 10% more, and a player on a hot streak costs 8% more. The development row (playing time and coaching) was already in and is removed from the list.
+- National-team chemistry: a running figure of how much of the side that started last time started again; a settled eleven plays up to 2% better, a side that changes half its team every game up to 2% worse. It sits beside the tactical familiarity built in camp and shows on the national team's tactics screen.
+- A final lost last season comes up in the press ("lost the League Cup final to Bridge"), read from the archive's runner-up; the world-remembers row is complete and removed.
+- Build-up goals told as moves: an open-play goal from a Short or Possession side can end a long passing move, and the commentary says so ("A 11-pass move ends it."); direct and counter-attacking sides never get the line.
+- The kick-off commentary also names a cup final the two clubs once played ("They met in the League Cup final in 2027, and Bridge won it"), read from the archive.
+- A player from your own academy wins his first cap: a line in the feed ("X is capped by Y"), even if he has since left the club.
+- Matchday insight offers "Man-mark him" beside closing him down or doubling up when one player is making their chances: a midfielder follows him, their attack drops, your midfield loses a little.
+- A club's ground can be named after a retiring one-club servant (250 games or more for the club, once, about one in five): "Old Ground is renamed after Ray Cole" in the feed for your own club; the old name is kept.
+- A ground renamed after a legend is entered in the stadium card's history ("Renamed after Ray Cole") beside the expansions.
+- Transfer rumours go somewhere: a club linked with a player either signs him a week to three weeks later (about half the time, if it can afford and register him) or drops its interest; the drop is in the feed only when it touches your club or your player.
+- The staff screen warns of a weakest link when one post is poor (9 or under) and five or more points behind your best, or vacant.
+- A goal by a player with a fans' nickname sometimes says so in the commentary (about one in seven): "The Predator, as the fans call him."
+- World News gains a Clubs topic (takeovers, administration, owners, grounds, mergers) beside Transfers, Managers, Competitions, International and Records; the World News row was already built and is removed from the list.
+- Club records gain the longest unbeaten run (shown on the club records card with "still going", and a feed line each five games beyond your own record).

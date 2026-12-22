@@ -1072,6 +1072,10 @@
 
   St.rumour = function (p, c) {
     W.addInterest(p);
+    // the rumour is the start of a saga: a week or three on, the club either gets its man or walks away (T.sagas)
+    const S = FM.S;
+    S.sagas = (S.sagas || []).filter((x) => x.pid !== p.id);
+    S.sagas.push({ pid: p.id, cid: c.id, due: S.day + 7 + Math.floor(Math.random() * 15), y: S.year });
     FM.News.add({
       type: 'rumour',
       title: `${c.name} linked with ${W.name(p)}`,

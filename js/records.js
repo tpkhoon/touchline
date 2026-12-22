@@ -184,6 +184,20 @@
       if (!isFull(id)) return;
       const cr = clubRec(id),
         m = { gf, ga, opp, year: s.year, comp: fx.comp };
+      // the current unbeaten run, and the longest the club has had since the save began
+      cr.run = gf >= ga ? (cr.run || 0) + 1 : 0;
+      if (cr.run >= 5 && (!cr.unbeaten || cr.run > cr.unbeaten.n)) {
+        const prev = cr.unbeaten;
+        cr.unbeaten = { n: cr.run, year: s.year };
+        if (prev && prev.n >= 5 && W.isUser(id) && newsworthy() && cr.run % 5 === 0)
+          news({
+            type: 'club',
+            title: `Club record: ${poss(club(id).name)} longest unbeaten run`,
+            body: `${U.plural(cr.run, 'game')} without defeat, past the ${prev.n} of ${prev.year}.`,
+            clubId: id,
+            fxId: fx.id,
+          });
+      }
       if (gf > ga && (!cr.bigWin || beats(m, cr.bigWin))) {
         const prev = cr.bigWin;
         cr.bigWin = m;
@@ -247,7 +261,15 @@
   // A line for the commentary at kick-off: how the last meeting with this club went (your club's record, across seasons)
   R.meetingLine = function (userId, oppId) {
     const h = S().records && S().records.h2h[`${userId}|${oppId}`];
-    if (!h || !h.p || !h.last.length) return '';
+    // a cup final the two played in an earlier season (the latest one)
+    /** @type {{year: number, name: string, win: string} | null} */
+    let fin = null;
+    for (const e of S().archive || [])
+      for (const x of Object.values(e.cups || {}))
+        if (x.winner && x.runnerUp && [x.winner, x.runnerUp].sort().join() === [userId, oppId].sort().join())
+          if (!fin || e.year > fin.year) fin = { year: e.year, name: x.name, win: x.winner };
+    const finalLine = fin ? ` They met in the ${fin.name} final in ${fin.year}, and ${club(fin.win).name} won it.` : '';
+    if (!h || !h.p || !h.last.length) return finalLine.trim();
     const [year, gf, ga, home, comp, pens] = h.last[0];
     const cup = S().comps[comp] && S().comps[comp].type === 'cup';
     const us = club(userId).name,
@@ -259,7 +281,7 @@
         ? `it finished ${score}`
         : `${gf > ga ? us : them} won ${score}`;
     const where = home ? 'at the home of ' + us : 'at ' + them;
-    return `${cup ? 'The last meeting was in a cup tie' : 'These two last met'} in ${year}, ${where}: ${how}.${h.p >= 3 ? ` Across ${h.p} meetings, ${us} have won ${h.w}, drawn ${h.d} and lost ${h.l}.` : ''}`;
+    return `${cup ? 'The last meeting was in a cup tie' : 'These two last met'} in ${year}, ${where}: ${how}.${h.p >= 3 ? ` Across ${h.p} meetings, ${us} have won ${h.w}, drawn ${h.d} and lost ${h.l}.` : ''}${finalLine}`;
   };
 
   // ---------- Rivalries that grow ----------

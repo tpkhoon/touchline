@@ -507,7 +507,18 @@
         <div class="row" style="gap:8px;margin-top:10px"><button class="btn sm grow" data-act="staffMarket" data-role="${esc(role)}">${st.vacant ? 'Hire' : key === 'scout' ? 'Hire another' : 'Replace'}</button>${st.vacant ? '' : `<button class="btn sm grow danger" data-act="staffFire" data-id="${st.id}">Release (${U.money(FM.Staff.compensation(st))})</button>`}</div></div>`;
     };
     const wageBill = U.sum(W.userStaff(), (x) => x.wage);
-    return `<div class="small muted" style="margin:0 2px 10px">Staff ability matters: coaches develop players, physios speed recovery, analysts spot bargains, directors negotiate. Staff wages: <b>${U.money(wageBill)}/wk</b>.</div>
+    // the weakest of the backroom, when it is clearly behind the rest (a vacant post counts as nothing)
+    const ranked = roles
+      .map(([role, r]) => {
+        const st = FM.Staff.get(r.key);
+        return { role, ab: st.vacant ? 0 : st.ability, vacant: !!st.vacant };
+      })
+      .sort((x, y) => x.ab - y.ab);
+    const weak =
+      ranked[0] && ranked[0].ab <= 9 && ranked[ranked.length - 1].ab - ranked[0].ab >= 5
+        ? `<div class="card flat" style="padding:8px 10px;margin-bottom:8px"><span class="pill bad">Weakest link</span> <span class="small">${esc(ranked[0].role)}${ranked[0].vacant ? ' is vacant' : ` is the weakest post (${esc(U.staffText(ranked[0].ab))})`}, well behind your best.</span></div>`
+        : '';
+    return `${weak}<div class="small muted" style="margin:0 2px 10px">Staff ability matters: coaches develop players, physios speed recovery, analysts spot bargains, directors negotiate. Staff wages: <b>${U.money(wageBill)}/wk</b>.</div>
       ${roles.map(([role, r]) => card(FM.Staff.get(r.key), role, r.key)).join('')}
       <div class="sec"><div class="h3">Scouts</div><span class="dim small">${s.user.scouts.length}/${W.maxScouts()}</span></div>
       ${s.user.scouts.map((id) => card(s.staff[id], 'Scout', 'scout')).join('')}`;
