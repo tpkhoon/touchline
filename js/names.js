@@ -1320,6 +1320,43 @@
       N[nat].fn = GULF_FN.slice();
       N[nat].ln = GULF_LN[nat].slice();
     }
+    // Longer lists for Singapore and Indonesia (a long save repeated full names too often): more given names and surnames, in the
+    // same styles as the ones already there
+    SG_INDIAN_FN.push(
+      ...'Anand Arvind Balaji Bharat Ganesh Gopal Hari Jagdish Kishore Mohan Naveen Pradeep Rajesh Ramesh Sathish Shankar Vijay Vinod'.split(
+        ' ',
+      ),
+    );
+    SG_INDIAN.push(
+      ...'Ramasamy Chandran Pillay Reddy Iyer Nathan Samy Ratnam Gopal Ismail Das Maniam Naicker Vellu'.split(' '),
+    );
+    SG_EURASIAN_FN.push(
+      ...'Adrian Benjamin Caleb Dylan Elijah Gavin Jared Jordan Julian Lucas Mitchell Samuel Shawn Trevor'.split(' '),
+    );
+    const sgEnglish =
+      'Ryan Daniel Joel Jared Brandon Darren Nathan Ethan Aaron Marcus Kieran Shawn Gavin Dylan Jordan Isaac Joshua Gabriel Adrian Benjamin Caleb Lucas Samuel Zachary Jonathan Matthew'.split(
+        ' ',
+      );
+    const sgChineseFn = D.NAME_POOLS.chinese
+      ? dedupe([
+          ...D.NAME_POOLS.chinese.fn,
+          ...sgEnglish.filter((x) => !D.NAME_POOLS.malay || !D.NAME_POOLS.malay.fn.includes(x)),
+        ])
+      : null;
+    const idn = D.NAME_POOLS.indonesian;
+    const IDN_FN =
+      'Agus Ahmad Andi Anwar Aris Bambang Budi Cahyo Dani Darmawan Dwi Eka Endra Fahmi Fikri Galih Guntur Hadi Haris Heri Ilyas Iqbal Joni Khoirul Krisna Maman Miftah Naufal Novan Okta Prasetyo Rama Reza Rian Ridwan Rifki Rudi Salim Samsul Sandi Satria Slamet Sugeng Surya Tegar Teguh Totok Ujang Wahyu Wawan Yanto Yoga Yusuf Zainal Adit Alfian Ardi Bima Cecep Danu Deni Fauzan Febri Gani Hafiz Imam Kevin Lutfi Mukti Nanda Oka Panji Raka Rendi Saiful Teddy Wisnu Yogi'.split(
+        ' ',
+      );
+    const IDN_LN =
+      'Suharto Wardana Kusumo Santika Wahyudi Hermawan Cahyono Sutrisno Suryanto Widodo Haryanto Mulyadi Rahardjo Sugiarto Pangestu Ginting Sembiring Tarigan Purba Damanik Panjaitan Situmorang Pasaribu Hasibuan Marpaung Silalahi Simatupang Gultom Napitupulu Siahaan Batubara Rangkuti Ritonga Dalimunthe Nugraha Suganda Sunandar Kartika Maharani Wirawan Atmaja Pratomo Darmawan Sulistyo Yulianto Anggara Bakti Cakra Dharma Effendi Gozali Halim Iskandar Jayadi Kencana Lukito'.split(
+        ' ',
+      );
+    for (const o of [N.IDN, idn])
+      if (o) {
+        o.fn = dedupe([...o.fn, ...IDN_FN]);
+        o.ln = dedupe([...o.ln, ...IDN_LN]);
+      }
     // Communities: Singapore and Malaysia
     const malay = D.NAME_POOLS.malay,
       chinese = D.NAME_POOLS.chinese;
@@ -1331,7 +1368,7 @@
         malay.fn.filter((x) => !notMalayFn.includes(x)),
         malay.ln.filter((x) => !notMalayLn.includes(x)),
       );
-      const chineseC = (ln) => community(chinese.fn, ln);
+      const chineseC = (ln) => community(sgChineseFn || chinese.fn, ln);
       D.COMMUNITIES = {
         SGP: [
           [45, malayC],

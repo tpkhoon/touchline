@@ -84,6 +84,62 @@
     const c = Sea.today();
     return !!c && c.type !== 'playoff' && c.type !== 'tourn' && D.WINDOW_ROUNDS.includes(Sea.baseRound());
   };
+  // The best academy of the season: the club whose own graduates (twenty-three or younger) played the most senior games for any
+  // top-flight club, at least five of them. Returns {club, n, games} or null.
+  Sea.bestAcademy = () => {
+    const S = FM.S,
+      by = {};
+    for (const p of Object.values(S.players)) {
+      if (p.retired || !p.youth || !p.clubId || p.season.apps < 5 || W.age(p) > 23) continue;
+      const c = S.clubs[p.clubId],
+        comp = c && S.comps[c.comp];
+      if (!comp || comp.tier !== 1 || !S.clubs[p.youth]) continue;
+      const b = by[p.youth] || (by[p.youth] = { club: p.youth, n: 0, games: 0 });
+      b.n++;
+      b.games += p.season.apps;
+    }
+    const top = Object.values(by)
+      .filter((b) => b.n >= 5)
+      .sort((a, b) => b.games - a.games)[0];
+    return top || null;
+  };
+  // The first aims of a new career, one at a time on the home screen: win the opening match, then sign a player while the
+  // window is open. Returns the card to show ({done} for a small celebration the player dismisses), or null.
+  Sea.aim = () => {
+    const S = FM.S,
+      u = S.user,
+      a = u && u.aims,
+      st = u && u.stats;
+    if (!a) return null;
+    if (a.msg) return { done: true, title: a.msg.t, sub: a.msg.s };
+    if (a.step >= 2) return null;
+    if (a.step === 0) {
+      if (!st.games)
+        return { title: 'Your first aim: win your opening match', sub: 'Check your line-up and tactics, then play.' };
+      a.msg = st.w
+        ? { t: 'First win', s: 'A good start. Next up is the transfer window.' }
+        : {
+            t: 'Opening match played',
+            s: 'Not the start you wanted, but the season is long. Next up is the transfer window.',
+          };
+      a.step = 1;
+      a.base = st.bought;
+      return { done: true, title: a.msg.t, sub: a.msg.s };
+    }
+    if (st.bought > a.base) {
+      a.msg = { t: 'First signing', s: 'He is in the squad. Keep an eye on his form.' };
+      a.step = 2;
+      return { done: true, title: a.msg.t, sub: a.msg.s };
+    }
+    if (!Sea.windowOpen()) {
+      a.step = 2;
+      return null;
+    }
+    return {
+      title: 'Next aim: sign one player before the window closes',
+      sub: 'Open Transfers, or ask your scouts for a name.',
+    };
+  };
   // Pre-match odds from the two sides' strength (average ability of the XI, or a club's level from its reputation).
   // winChance is the "Win chance" on the home screen; expected = what the result was expected to be worth
   // (win 1, draw 0.5, loss 0), which fans and the press judge the actual result against.
@@ -898,6 +954,7 @@
           st.xga = Math.round(((st.xga || 0) + (ps.xga || 0)) * 100) / 100;
         }
         p.career.apps++;
+        if (p.career.apps === 1) FM.Records.noteDebut(p);
         const sp = W.spell(p);
         if (sp && sp.c === sd.club.id) sp.apps++;
         p.form.push(r);
@@ -2203,6 +2260,7 @@
           p.lastSenior = S.day;
           p.season.rsum += r;
           p.career.apps++;
+          if (p.career.apps === 1) FM.Records.noteDebut(p);
           const sp = W.spell(p);
           if (sp) sp.apps++;
           p.form.push(r);
@@ -2255,6 +2313,7 @@
         fin.att += att;
         fin.homes++;
         fin.last = att;
+        FM.Records.noteCrowd(c, att, hf);
         if (t.mood) c.fanMood = U.clamp((c.fanMood ?? 60) + t.mood, 0, 100);
       }
       fin.tv += tv;
@@ -2409,6 +2468,9 @@
       transfers: log.transfers.sort((a, b) => b.fee - a.fee).slice(0, 5),
       user: club ? { club: club.id } : null,
     };
+    entry.academy = Sea.bestAcademy();
+    FM.Records.noteSeasonGoals();
+    FM.Records.noteSeasonAssists();
     const moves = [];
     const userCompId = club && club.comp,
       objs = club ? Sea.objectives(club) : [];

@@ -655,6 +655,9 @@
         }, 350);
       top += planner(cal.idx);
     }
+    const aim = FM.Season.aim();
+    if (aim)
+      top += `<div class="card row" style="${aim.done ? 'border-color:var(--good)' : ''}"><div class="grow"><div class="h3">${esc(aim.title)}</div><div class="small dim">${esc(aim.sub)}</div></div>${aim.done ? '<button class="btn sm" data-act="aimOk">Got it</button>' : ''}</div>`;
     const lr = FM.Season.baseRound();
     if (cal.type === 'pre' || lr <= 2)
       top += `<button class="card row tap" style="width:100%;text-align:left" data-act="preview2"><div class="grow"><div class="h3">Season preview</div><div class="small dim">Predicted finish, title odds and your best XI</div></div><span class="dim">›</span></button>`;
@@ -726,6 +729,12 @@
   UI.acts.bookClear = (d) => {
     delete S().user.preseason[+d.i];
     UI.closeAllSheets();
+    UI.save();
+    UI.render();
+  };
+  UI.acts.aimOk = () => {
+    const a = S().user.aims;
+    if (a) a.msg = null;
     UI.save();
     UI.render();
   };

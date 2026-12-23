@@ -109,8 +109,11 @@
     cor: { label: 'Corners', icon: 'flag', score: (A) => (A.passing * 1.1 + A.technique + A.vision * 0.9) / 3 },
   };
   Md.spScore = (p, k) => Md.SP[k].score(p.attrs) + (W.hasTrait(p, 'Set-Piece Expert') ? 3 : 0);
+  // Defenders rarely take penalties or free kicks, however good their numbers: a small handicap by position
+  const TAKER_BIAS = { pen: { CB: 3, FB: 1.8, WB: 1.8, DM: 1 }, fk: { CB: 1.5, FB: 0.8, WB: 0.8 } };
+  const takerScore = (p, k) => Md.spScore(p, k) - ((TAKER_BIAS[k] || {})[p.pos] || 0);
   Md.bestTaker = (players, k) =>
-    players.filter((p) => p.pos !== 'GK').sort((a, b) => Md.spScore(b, k) - Md.spScore(a, k))[0] || null;
+    players.filter((p) => p.pos !== 'GK').sort((a, b) => takerScore(b, k) - takerScore(a, k))[0] || null;
   // The user's chosen taker (if picked), else the best candidate in the XI
   Md.takerFor = function (clubId, k, xi) {
     const T = W.isUser(clubId) ? FM.S.user.tactic : null;

@@ -66,6 +66,19 @@
       if (n.deals) return n.deals.some((d) => (d.c && f.clubs.includes(d.c)) || (d.pid && f.players.includes(d.pid)));
       return false;
     },
+    CALM_DAYS: 6,
+    // A new career's first days: no match played yet and the first days of the year (a world made with thirty seasons of history
+    // has an archive, so the archive cannot tell a new career from an old one)
+    calm() {
+      const S = FM.S,
+        u = S.user;
+      return (
+        S.day < FM.News.CALM_DAYS &&
+        !!u &&
+        !(u.stats && u.stats.games) &&
+        (!u.joinedClubYear || u.joinedClubYear === S.year)
+      );
+    },
     add(n) {
       const S = FM.S;
       // The day's ordinary transfers and loans elsewhere go into one Transfer round-up (big deals keep their own
@@ -73,13 +86,20 @@
       if (n.type === 'transfer' && !n.big && !FM.News.isClub(n, S.user && S.user.clubId) && !FM.News.followed(n)) {
         let r = S.news.find((x) => x.type === 'roundup' && x.day === S.day && x.year === S.year);
         if (!r) {
-          r = { id: FM.nextId('n'), day: S.day, year: S.year, read: false, type: 'roundup', deals: [] };
+          r = {
+            id: FM.nextId('n'),
+            day: S.day,
+            year: S.year,
+            read: FM.News.calm(),
+            type: 'roundup',
+            deals: [],
+          };
           S.news.unshift(r);
           if (S.news.length > 2 * FM.News.CAP) FM.News.trim(S);
         }
         r.deals.push({ t: n.title, pid: n.pid, c: n.clubId });
         r.title = `Transfer round-up: ${r.deals.length} deal${r.deals.length === 1 ? '' : 's'}`;
-        r.read = false;
+        r.read = FM.News.calm();
         return r;
       }
       // The same press question is not put twice within weeks (it showed once answered and once waiting): the one already there stands
@@ -90,7 +110,14 @@
         );
         if (same) return same;
       }
-      const item = { id: FM.nextId('n'), day: S.day, year: S.year, read: false, ...n };
+      // A calm first feed: in a new career's first weeks, the world's news (other clubs, other leagues) arrives already read,
+      // so a new manager is not met by an unread count in the hundreds; their own club and anything needing a reply count as usual
+      const calm =
+        FM.News.calm() &&
+        ['headline', 'world', 'brief', 'award', 'story', 'transfer', 'roundup', 'rumour'].includes(n.type) &&
+        !FM.News.isClub(n, S.user && S.user.clubId) &&
+        !FM.News.followed(n);
+      const item = { id: FM.nextId('n'), day: S.day, year: S.year, read: calm, ...n };
       S.news.unshift(item);
       if (S.news.length > 2 * FM.News.CAP) FM.News.trim(S);
       return item;
@@ -1075,7 +1102,8 @@
     // the rumour is the start of a saga: a week or three on, the club either gets its man or walks away (T.sagas)
     const S = FM.S;
     S.sagas = (S.sagas || []).filter((x) => x.pid !== p.id);
-    S.sagas.push({ pid: p.id, cid: c.id, due: S.day + 7 + Math.floor(Math.random() * 15), y: S.year });
+    const span = 7 + Math.floor(Math.random() * 15);
+    S.sagas.push({ pid: p.id, cid: c.id, due: S.day + span, mid: S.day + Math.ceil(span / 2), y: S.year });
     FM.News.add({
       type: 'rumour',
       title: `${c.name} linked with ${W.name(p)}`,
@@ -1194,10 +1222,12 @@
       });
   };
   St.firstCap = function (p, team, opp) {
+    const uc = W.employed() ? W.userClub() : null;
+    const grad = !!(uc && p.youth && p.youth === uc.id);
     St.share({
       kicker: 'FIRST CAP',
       title: `${describe(p)} makes international debut`,
-      sub: `${W.name(p)} wins his first cap for ${team.name} against ${opp.name}.`,
+      sub: `${W.name(p)} wins his first cap for ${team.name} against ${opp.name}.${grad ? ` He came through your academy.` : ''}`,
       big: D.NATIONS[p.nat].flag,
       clubId: p.clubId || (W.userClub() || {}).id,
       pid: p.id,
@@ -1305,6 +1335,18 @@
         body: e.qualified[to].map((id) => `${D.NATIONS[C(id).nat].flag} ${C(id).name}`).join('\n'),
       });
     }
+    // the best academy of the season: a headline, and a line of its own when it is yours
+    if (e.academy && C(e.academy.club)) {
+      const ac = C(e.academy.club),
+        mine = W.isUser(ac.id);
+      FM.News.add({
+        type: mine ? 'club' : 'headline',
+        paper: mine ? undefined : U.pick(PAPERS),
+        title: `${ac.name} have the best academy in the game`,
+        body: `${U.plural(e.academy.n, 'graduate')} aged 23 or under played ${U.plural(e.academy.games, 'top-flight game')} this season.`,
+        clubId: ac.id,
+      });
+    }
     const abroad = [];
     for (const cid in e.comps) {
       const x = e.comps[cid],
@@ -1330,6 +1372,15 @@
           body: `Average rating ${x.poty.avg} for ${C(x.poty.club).name}.${x.ypoty ? ` Young Player: ${x.ypoty.name}.` : ''}`,
           pid: x.poty.pid,
           clubId: x.poty.club,
+        });
+      // your own young player the best young player of his league: a line of his own, and he was one of yours (or came through your academy)
+      if (x.ypoty && W.isUser(x.ypoty.club) && FM.S.players[x.ypoty.pid])
+        FM.News.add({
+          type: 'club',
+          title: `${x.ypoty.name} is the ${x.name} Young Player of the Season`,
+          body: `The best of the league's youngsters, and he plays for ${C(x.ypoty.club).name}.`,
+          pid: x.ypoty.pid,
+          clubId: x.ypoty.club,
         });
       if (x.playoffWinner)
         FM.News.add({
@@ -1469,13 +1520,22 @@
     const thriving = full.filter((c) => c.fanMood >= 75 && !W.isUser(c.id));
     if (thriving.length) {
       const c = U.pick(thriving);
-      FM.Records.expandStadium(c, 5000, 'Expansion for record demand');
-      FM.News.add({
-        type: 'world',
-        title: `${c.name} expand ${c.stadium.name}`,
-        body: `Capacity rises to ${c.stadium.cap.toLocaleString()} after record demand.`,
-        clubId: c.id,
-      });
+      if (Math.random() < 0.15 && FM.Records.moveGround(c)) {
+        FM.News.add({
+          type: 'world',
+          title: `${c.name} move to a new ground`,
+          body: `${c.stadium.name} opens with room for ${c.stadium.cap.toLocaleString()}, replacing ${c.stadium.was}.`,
+          clubId: c.id,
+        });
+      } else {
+        FM.Records.expandStadium(c, 5000, 'Expansion for record demand');
+        FM.News.add({
+          type: 'world',
+          title: `${c.name} expand ${c.stadium.name}`,
+          body: `Capacity rises to ${c.stadium.cap.toLocaleString()} after record demand.`,
+          clubId: c.id,
+        });
+      }
     }
     // Rule changes
     if (Math.random() < 0.45) {

@@ -48,8 +48,14 @@
     W: ['The Flash', 'The Wizard', 'The Rocket'],
     ST: ['The Predator', 'The Sniper', 'The Executioner'],
   };
+  // (and some are earned by deeds, at any level: a long run of goals, or a whole career at one club)
   W.nickname = (p) => {
-    if (!p || p.retired || !(p.ca >= 79 || (p.ca >= 75 && W.age(p) >= 29))) return '';
+    if (!p || p.retired) return '';
+    const cr = p.career;
+    if (cr && cr.goals >= 200 && ['ST', 'W', 'AM'].includes(p.pos)) return 'The Machine';
+    if (cr && cr.spells && cr.spells.length === 1 && cr.apps >= 300) return 'Mr Loyal';
+    if (cr && cr.apps >= 600) return 'Mr Reliable';
+    if (!(p.ca >= 79 || (p.ca >= 75 && W.age(p) >= 29))) return '';
     const list = W.NICKNAMES[p.pos];
     return list ? list[U.hash(String(p.id)) % list.length] : '';
   };
@@ -3743,6 +3749,7 @@
         bought: 0,
         sold: 0,
       },
+      aims: { step: 0, base: 0, msg: null }, // the first aims on the home screen (a new career only)
       history: [],
       scouts: scouts.map((s) => s.id),
       assignments: [],

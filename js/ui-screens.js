@@ -1622,6 +1622,17 @@
       })
       .join('');
     return `<div class="sec"><div class="h3">Captain & set pieces</div></div><div class="card flat list" style="padding:4px 12px">${row('captPick', '', '©', 'Captain', capt, captNote)}${sp}</div>
+      <div class="row" style="margin:0 2px 8px"><span class="small dim grow">Defending corners</span></div><div class="chips" style="margin-bottom:8px">${[
+        ['', 'Mixed'],
+        ['zonal', 'Zonal'],
+        ['man', 'Man-to-man'],
+      ]
+        .map(
+          ([v, l]) =>
+            `<button class="chip ${(T.spDef || '') === v ? 'on' : ''}" data-act="spDef" data-v="${v}" aria-pressed="${(T.spDef || '') === v}">${l}</button>`,
+        )
+        .join('')}</div>
+      <div class="tiny dim" style="margin:0 2px 8px;line-height:1.5">Zonal keeps a steady shape but is open to a short corner; man-to-man helps most when your defenders mark well.</div>
       <div class="small dim" style="margin:-4px 2px 12px;line-height:1.5">A strong captain lifts the side and softens defeats; a Leader keeps heads level in team talks. Numbers are set-piece ability out of 20.</div>`;
   }
   UI.acts.captPick = () => {
@@ -1677,6 +1688,13 @@
       <div class="list">${list.map((p) => `<div class="prow tap" data-act="setSp" data-k="${k}" data-id="${p.id}">${C.pos(p)}<div class="grow" style="min-width:0"><div class="b ellip">${esc(W.name(p))}${cur.chosen && cur.p === p ? ' ✓' : ''}</div><div class="small dim">${inXI.has(p.id) ? 'In the XI' : W.available(p) ? 'Not in the XI' : 'Unavailable'}</div></div>${spNum(Md.spScore(p, k))}</div>`).join('')}</div>`,
       { title: Md.SP[k].label },
     );
+  };
+  UI.acts.spDef = (d) => {
+    const T = S().user.tactic;
+    if (d.v) T.spDef = d.v;
+    else delete T.spDef;
+    UI.save();
+    UI.render();
   };
   UI.acts.setSp = (d) => {
     const T = S().user.tactic,
@@ -4297,7 +4315,58 @@
     const [t1, t2, t3] = person(top, `${top ? top.goals : 0} goals`),
       [m1, , m3] = person(most, `${most ? most.apps : 0} games`);
     return `<div class="card"><div class="row"><div class="h3 grow">Club records</div><span class="tiny dim">matches & transfers since ${since}</span></div>
-      ${row('Biggest win', w1, w2)}${row('Heaviest defeat', l1, l2)}${r.unbeaten ? row('Longest unbeaten run', `${U.plural(r.unbeaten.n, 'game')}`, `${r.unbeaten.year}${r.run >= r.unbeaten.n ? ' · still going' : ''}`) : ''}${row('Record signing', s1, s2, s3)}${row('Record sale', o1, o2, o3)}${row('Top scorer', t1, t2, t3)}${row('Most appearances', m1, '', m3)}</div>`;
+      ${row('Biggest win', w1, w2)}${row('Heaviest defeat', l1, l2)}${r.winRun ? row('Longest winning run', U.plural(r.winRun.n, 'win'), `${r.winRun.year}${r.wins >= r.winRun.n ? ' · still going' : ''}`) : ''}${r.unbeaten ? row('Longest unbeaten run', `${U.plural(r.unbeaten.n, 'game')}`, `${r.unbeaten.year}${r.run >= r.unbeaten.n ? ' · still going' : ''}`) : ''}${row('Record signing', s1, s2, s3)}${row('Record sale', o1, o2, o3)}${row('Top scorer', t1, t2, t3)}${row('Most appearances', m1, '', m3)}</div>`;
+  };
+  // World records since the save began: the highest-scoring game, the biggest crowd and the club with most trophies
+  UI.worldRecordsCard = function () {
+    const s = S(),
+      w = (s.records && s.records.world) || {},
+      nm = (id) => (CL(id) ? esc(CL(id).name) : '?'),
+      top = FM.Records.mostTrophies(),
+      caps = FM.Records.mostCaps();
+    const row = (label, main, sub) =>
+      `<div class="row small" style="padding:7px 0;border-top:1px solid var(--line)"><span class="dim" style="width:118px;flex:none">${label}</span><div class="grow" style="min-width:0"><div class="b ellip">${main}</div>${sub ? `<div class="tiny dim ellip">${sub}</div>` : ''}</div></div>`;
+    const rows =
+      (w.goals
+        ? row('Most goals', `${nm(w.goals.h)} ${w.goals.hg}–${w.goals.ag} ${nm(w.goals.a)}`, `${w.goals.year}`)
+        : '') +
+      (w.seasonGoals
+        ? row(
+            'Goals in a season',
+            `${esc(w.seasonGoals.name)}, ${w.seasonGoals.n}`,
+            `${nm(w.seasonGoals.club)} · ${w.seasonGoals.year}`,
+          )
+        : '') +
+      (w.seasonAssists
+        ? row(
+            'Assists in a season',
+            `${esc(w.seasonAssists.name)}, ${w.seasonAssists.n}`,
+            `${nm(w.seasonAssists.club)} · ${w.seasonAssists.year}`,
+          )
+        : '') +
+      (caps
+        ? row(
+            'Most caps',
+            `${esc(caps.name)}`,
+            `${U.plural(caps.n, 'cap')}${D.NATIONS[caps.nat] ? ` · ${D.NATIONS[caps.nat].flag}` : ''}`,
+          )
+        : '') +
+      (w.debut
+        ? row('Youngest debut', `${esc(w.debut.name)}, ${w.debut.age}`, `${nm(w.debut.club)} · ${w.debut.year}`)
+        : '') +
+      (w.oldest
+        ? row('Oldest scorer', `${esc(w.oldest.name)}, ${w.oldest.age}`, `${nm(w.oldest.club)} · ${w.oldest.year}`)
+        : '') +
+      (w.youngest
+        ? row(
+            'Youngest scorer',
+            `${esc(w.youngest.name)}, ${w.youngest.age}`,
+            `${nm(w.youngest.club)} · ${w.youngest.year}`,
+          )
+        : '') +
+      (w.crowd ? row('Biggest crowd', U.plural(w.crowd.n, 'fan'), `${nm(w.crowd.club)} · ${w.crowd.year}`) : '') +
+      (top ? row('Most trophies', nm(top.club), U.plural(top.n, 'trophy', 'trophies')) : '');
+    return rows ? `<div class="card"><div class="h3">World records</div>${rows}</div>` : '';
   };
   // The ground's story: opened, capacity changes over the save
   UI.stadiumCard = function (c) {
@@ -4338,6 +4407,7 @@
       ${UI.honoursCard(c, 'No trophies in this save — yet.')}
       ${UI.loreCard ? UI.loreCard(c) : ''}
       ${UI.clubRecordsCard(c)}
+      ${UI.worldRecordsCard()}
       ${UI.stadiumCard(c)}
       <div class="card"><div class="h3">Backroom staff</div>${staff.map((st) => `<div class="row small" style="padding:8px 0;border-top:1px solid var(--line)"><span>${C.flag(st.nat)}</span><div class="grow"><b>${esc(st.fn + ' ' + st.ln)}</b><div class="dim tiny">${esc(st.role)}</div></div><span class="pill">${esc(st.personality)}</span></div>`).join('')}</div>`;
   }

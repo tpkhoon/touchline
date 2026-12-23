@@ -42,7 +42,7 @@
     assistSpread: 0.6, // how sharply the best passers collect the assists (1: in proportion to their passing; lower: shared more widely)
     targetGoals: 2.72, // tactical equilibrium: the league scoring rate the game settles back toward over long saves
   });
-  const AW = { GK: 0, CB: 0.1, FB: 0.25, WB: 0.35, DM: 0.2, CM: 0.4, WM: 0.6, AM: 0.8, W: 0.85, ST: 1 };
+  const AW = { GK: 0, CB: 0.04, FB: 0.12, WB: 0.18, DM: 0.2, CM: 0.4, WM: 0.6, AM: 0.8, W: 0.85, ST: 1 };
   const MW = { GK: 0.1, CB: 0.3, FB: 0.5, WB: 0.5, DM: 0.9, CM: 1, WM: 0.7, AM: 0.8, W: 0.5, ST: 0.3 };
   const DW = { GK: 0.5, CB: 1, FB: 0.8, WB: 0.6, DM: 0.8, CM: 0.45, WM: 0.25, AM: 0.15, W: 0.15, ST: 0.1 };
   const attackVal = (a) =>
@@ -310,6 +310,8 @@
     mkSide(club, idx) {
       const user = W.isUser(club.id) || W.isUserNation(club.id);
       const tactic = JSON.parse(JSON.stringify(W.isUser(club.id) ? FM.S.user.tactic : club.tactic));
+      // a club's habit at corners (from its name: some defend zonal, some man-to-man, most mix it); yours is your choice
+      if (!W.isUser(club.id) && !tactic.spDef) tactic.spDef = Match.cornerHabit(club) || undefined;
       const { xi, bench } = W.pickXI(
         club.id,
         tactic,
@@ -1029,6 +1031,17 @@
               ? 0.45 + (Md.spScore(spTaker.p, 'fk') / 20) * 0.7
               : 0.6 + (Md.spScore(spTaker.p, 'cor') / 20) * 0.45;
         if (sd.user && sd.club.sim !== 'nation') xg *= FM.Staff.impact('analyst').sp; // rehearsed routines
+        // how the other side defends corners: zonal holds a shape but is open to a short one; man-to-man is as good as the marking
+        if (sp === 'cor' && od.tactic.spDef) {
+          if (od.tactic.spDef === 'zonal') xg *= cor && cor.zone === 'short' ? 1.06 : 0.98;
+          else {
+            const back = this.onPitch(od).filter(({ i }) => ['CB', 'FB', 'WB', 'DM'].includes(od.slots[i].t));
+            if (back.length) {
+              const mk = U.avg(back, (o) => (o.p.attrs.tackling + o.p.attrs.positioning) / 2);
+              xg *= 1.06 - (mk / 20) * 0.12;
+            }
+          }
+        }
         if (sd.warm === 'setpieces') xg *= 1.06;
         if (sd.user && sd.club.sim !== 'nation') xg *= FM.Training.spK(); // set-piece training
       }
@@ -1053,7 +1066,7 @@
         if (type === 'penalty') return (AW[t] + 0.05) * (A.finishing + A.composure) ** 2;
         if (sp === 'cor')
           return (
-            ({ CB: 1, ST: 1, DM: 0.5, AM: 0.35, CM: 0.35, WM: 0.25, W: 0.25, FB: 0.3, WB: 0.3 }[t] || 0.2) *
+            ({ CB: 0.65, ST: 1, DM: 0.5, AM: 0.35, CM: 0.35, WM: 0.25, W: 0.25, FB: 0.2, WB: 0.2 }[t] || 0.2) *
             (A.strength + A.positioning * 0.6 + A.finishing * 0.6) ** 1.5 *
             (1 + (r.head || 0) * 0.5)
           );
@@ -1840,6 +1853,12 @@
   // How each build-up moves the ball in the matches drawn on the pitch: passes per spell (n), how sharply distance
   // cuts a pass's chance (reach: high = short passes), how much forward passes are favoured (prog) and backward
   // ones allowed (back), the keeper's part in it (gk), a lean to the flanks (wide) and the tempo (fast / slow)
+  // How a club defends corners when it has not been told: from its name, so it is the same every match ('zonal', 'man' or '' for a mix)
+  Match.cornerHabit = (club) => {
+    if (club.tactic && club.tactic.spDef) return club.tactic.spDef;
+    const h = [...String(club.id)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 10;
+    return h < 3 ? 'zonal' : h < 5 ? 'man' : '';
+  };
   Match.PASSING = {
     Short: { n: [3, 6], reach: 6, prog: 1.2, back: 0.35, gk: 1 },
     Possession: { n: [4, 8], reach: 6.5, prog: 0.7, back: 0.55, gk: 0.7, slow: true },

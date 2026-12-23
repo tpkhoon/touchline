@@ -76,7 +76,7 @@
       ? `${W.name(p)} joined ${c ? c.name : 'his club'} ${U.plural(Math.max(0, r.since), 'day')} ago and will not hear of another move until ${r.lifts}.`
       : '';
   };
-  // What your club's name adds to the price: a derby rival (or a club you have a rivalry with) asks more of you, and a hot streak lifts the bidding
+  // What your club's name adds to the price: a derby rival (or a club you have a rivalry with) asks more of you, a hot streak lifts the bidding, and a homegrown player costs more where the league has homegrown places
   T.askExtra = function (p) {
     const c = p.clubId && FM.S.clubs[p.clubId],
       me = FM.S.user && FM.S.user.clubId;
@@ -86,6 +86,10 @@
       else if (FM.Records.heated(c.id, me)) f *= 1.1;
     }
     if (p.form && p.form.length >= 5 && U.avg(p.form.slice(-5)) >= 7.5) f *= 1.08;
+    // a league with homegrown places makes a homegrown player from a club of the same nation worth a tenth more to a club in it
+    const mine = me && FM.S.clubs[me],
+      rules = mine && FM.Reg.rulesFor(mine);
+    if (rules && rules.hg && c && c.nat === mine.nat && FM.Reg.homegrown(p, mine.nat)) f *= 1.1;
     return f;
   };
   T.userAsk = (p) => {
@@ -805,12 +809,56 @@
     const S = FM.S,
       all = S.sagas || [];
     if (!all.length) return;
+    // the middle of a saga that touches your club or your player: the bid, in the same thread as the rumour
+    for (const x of all) {
+      if (x.bid || x.y !== S.year || !x.mid || x.mid > S.day || x.due <= S.day) continue;
+      x.bid = true;
+      const p = S.players[x.pid],
+        c = S.clubs[x.cid];
+      if (!p || !c || p.retired || p.clubId === c.id || !(W.isUser(p.clubId || '') || W.isUser(c.id))) continue;
+      const fee = U.roundMoney(T.askPrice(p) * premium(p, c) * U.rand(0.8, 1.05));
+      FM.News.add({
+        type: 'rumour',
+        title: W.isUser(c.id)
+          ? `Your enquiry for ${W.name(p)} goes in`
+          : `${c.name} bid ${U.money(fee)} for ${W.name(p)}`,
+        body: W.isUser(c.id)
+          ? `${p.clubId ? S.clubs[p.clubId].name : 'His agent'} have the figure and are said to be thinking it over.`
+          : `The offer is said to be below what you would want for him. The talks go on.`,
+        pid: p.id,
+        clubId: c.id,
+      });
+      // now and then a second club joins in for your player (it may win him in the end)
+      if (W.isUser(p.clubId || '') && Math.random() < 0.3) {
+        const rivals = Object.values(S.clubs).filter(
+          (r) =>
+            (r.sim === 'full' || r.sim === 'light') &&
+            !W.isUserSide(r.id) &&
+            r.id !== c.id &&
+            r.id !== p.clubId &&
+            Math.abs(r.rep - c.rep) <= 12 &&
+            r.budget >= fee * 0.8,
+        );
+        const r = rivals.length && U.pick(rivals);
+        if (r) {
+          x.rival = r.id;
+          FM.News.add({
+            type: 'rumour',
+            title: `${r.name} join the race for ${W.name(p)}`,
+            body: `${c.name} are no longer the only club interested.`,
+            pid: p.id,
+            clubId: r.id,
+          });
+        }
+      }
+    }
     const due = all.filter((x) => x.y !== S.year || x.due <= S.day);
     if (!due.length) return;
     S.sagas = all.filter((x) => !due.includes(x));
     for (const x of due) {
-      const p = S.players[x.pid],
-        c = S.clubs[x.cid];
+      const p = S.players[x.pid];
+      let c = S.clubs[x.cid];
+      if (x.rival && S.clubs[x.rival] && Math.random() < 0.4) c = S.clubs[x.rival]; // the rival wins the race
       if (!p || p.retired || !c || p.clubId === c.id || p.loan || W.ownPlayer(p) || T.isSettled(p)) continue;
       const fee = U.roundMoney(T.askPrice(p) * premium(p, c)),
         sq = W.squad(c.id);
@@ -819,8 +867,16 @@
       } else if (W.isUser(p.clubId || '') || W.isUser(c.id))
         FM.News.add({
           type: 'rumour',
-          title: `${c.name} drop their interest in ${W.name(p)}`,
-          body: 'Talks have gone cold, and the club is said to have moved on.',
+          title: !x.bid
+            ? `${c.name} drop their interest in ${W.name(p)}`
+            : W.isUser(c.id)
+              ? `${p.clubId ? S.clubs[p.clubId].name : 'His agent'} turn down your enquiry for ${W.name(p)}`
+              : `${c.name}'s bid for ${W.name(p)} is turned down`,
+          body: !x.bid
+            ? 'Talks have gone cold, and the club is said to have moved on.'
+            : W.isUser(c.id)
+              ? 'They will not talk at that figure, and the door is not quite shut.'
+              : `The two clubs could not agree a fee, and ${c.name} are said to have moved on.`,
           pid: p.id,
           clubId: c.id,
         });

@@ -248,7 +248,7 @@
       comp = s.comps[c.comp],
       asst = staff('assistant');
     const err = asst ? (20 - asst.ability) * 0.18 : 2;
-    const rows = comp.clubs
+    const rows = W.rivalsOf(comp, c.id) // (a division of separate tables: the club's own pool)
       .map((id) => {
         const noise = ((U.hash(id + s.year) % 1000) / 1000 - 0.5) * 2 * err;
         return { id, r: A.teamRating(id) + S().clubs[id].rep * 0.06 + noise };

@@ -618,6 +618,24 @@
         ],
       };
     },
+    // the fans' nickname for one of your players
+    (c) => {
+      const p = squadOf(c).find((x) => W.nickname(x));
+      if (!p) return null;
+      const nick = W.nickname(p);
+      return {
+        body: `The fans call ${W.short(p)} "${nick}". Does he live up to it?`,
+        choices: [
+          { label: 'He is that good', fx: { fans: 2, player: 2 }, reply: 'He will like hearing it.' },
+          {
+            label: 'He has more to give',
+            fx: { player: 1, morale: 1 },
+            reply: 'A manager who wants more. The player nods.',
+          },
+          { label: 'Nicknames do not win games', fx: { board: 1, fans: -1 }, reply: 'Dry, and a little deflating.' },
+        ],
+      };
+    },
     // the world remembers: a good player sold this season
     (c) => {
       const log = (FM.S.seasonLog && FM.S.seasonLog.transfers) || [];

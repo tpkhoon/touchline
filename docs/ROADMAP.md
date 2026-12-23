@@ -1175,3 +1175,31 @@ Step 1 is done: the game installs to the home screen and plays offline (web app 
 - A goal by a player with a fans' nickname sometimes says so in the commentary (about one in seven): "The Predator, as the fans call him."
 - World News gains a Clubs topic (takeovers, administration, owners, grounds, mergers) beside Transfers, Managers, Competitions, International and Records; the World News row was already built and is removed from the list.
 - Club records gain the longest unbeaten run (shown on the club records card with "still going", and a feed line each five games beyond your own record).
+- Club records gain the longest winning run beside the unbeaten run, with a feed line when your club passes its best.
+- The world's highest-scoring game is kept (from nine goals) and a bigger one makes the papers ("Record goal feast").
+- The world's biggest crowd is kept; a new mark is news for your own club's ground or when it is 3% past the old one (once a season at most).
+- A press question about the nickname the fans have for one of your players ("Does he live up to it?").
+- A thriving AI club can move to a new ground instead of expanding (a new name and opening year, about 40% more seats, the old name kept and the move entered in the ground's history).
+- When your own player is his league's Young Player of the Season, your feed says so.
+- Defenders score about 11% of goals in the full engine (it was 19%; real top flights 10–14%): centre-backs and full-backs get a smaller share of open-play and corner chances, and a defender takes penalties and free kicks only if he is clearly the best at them. Draws, cards and penalties are back in range in the calibration run.
+- A calm first feed: in a new career's first six weeks the world's news (other clubs and leagues, the transfer round-up) arrives already read, so a new manager sees only their own club's stories as unread.
+- A clear first aim on the home screen of a new career: win your opening match, then sign one player while the window is open, each finished with a small "Got it" card.
+- A World records card on the club screen: the highest-scoring game, the biggest crowd and the club with most trophies in the save.
+- A best academy each season: the club whose own graduates (23 or under, five or more) played the most top-flight games, with a headline, or a line in your feed when it is yours; kept on the season's archive entry.
+- A homegrown player from a club of your own nation asks a tenth more where your league has homegrown places (England, Italy).
+- Defending corners is a choice on the line-up screen: mixed, zonal (steady, but open to a short corner) or man-to-man (as good as your defenders' marking).
+- AI clubs have a habit at corners too (about three in ten defend zonal, two in ten man-to-man, the rest mix it), fixed by the club.
+- The match preview shows how the opposition defends corners (zonal, man-to-man or mixed) next to its set-piece report.
+- Nicknames earned by deeds at any level: the Machine (200 career goals for a forward), Mr Loyal (300 games at one club) and Mr Reliable (600 games).
+- The first-cap story says when the player came through your academy.
+- The World records card also shows the oldest scorer (from 35) and the youngest (to 18) in the save.
+- The most goals one player has scored in a season is kept (20 or more), shown on the World records card, with a headline when it is beaten.
+- The most assists one player has made in a season (15 or more) is kept and shown on the World records card.
+- The World records card shows the player with the most international caps (from 50).
+- The youngest player to make a senior debut (17 or under) is kept and shown on the World records card.
+- Longer name lists for Singapore (Chinese given names with the English ones used there, Indian and Eurasian names) and Indonesia (given names and surnames).
+- Tried and dropped: a cap on how many candidates an AI shopper scans (40 was 58% faster but pushed domestic moves out of range; 150 kept the market and gave no speed-up).
+- A transfer rumour about your club or your player has a middle step: a bid line in the feed half way to its end.
+- A saga that ends after a bid reads as a refusal: "X's bid for Y is turned down", or your enquiry turned down.
+- A rumour about your player can draw a rival club into the race, which wins him in four cases out of ten.
+- Found in the live game: the calm first feed and the first aims never started in a new career, because a new world carries thirty seasons of history (they tested for an empty archive); they now key on no match played yet. The season preview also ranked a club among the whole division (51st) in a league of separate groups; it now ranks it in its own group (7th of 18).

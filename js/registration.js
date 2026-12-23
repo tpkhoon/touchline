@@ -185,7 +185,7 @@
     if (r.exempt) out.push(`Players from ${r.exempt.map(nm).join(', ')} do not count as foreign.`);
     return out;
   };
-  R.real = () => FM.S.rules.reg === 'real';
+  R.real = () => !!FM.S.rules && FM.S.rules.reg === 'real';
   R.rulesFor = (c) => (R.real() && c && c.comp && R.ruleOf(c.comp)) || null;
 
   // A second passport counts: a player holding a passport of an EU nation is an EU player, one holding the league's own nation's is local

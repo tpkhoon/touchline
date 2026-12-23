@@ -177,6 +177,31 @@
     const s = S(),
       comp = s.comps[fx.comp];
     if (!comp || comp.type === 'friendly') return;
+    // the world's highest-scoring game (from nine goals; the first such game sets the mark quietly, a bigger one makes the papers)
+    const total = res.hg + res.ag,
+      w = store().world;
+    if (total >= 9 && (!w.goals || total > w.goals.n)) {
+      const prev = w.goals;
+      w.goals = { n: total, h: fx.h, a: fx.a, hg: res.hg, ag: res.ag, year: s.year, comp: fx.comp };
+      if (prev && newsworthy() && club(fx.h) && club(fx.a))
+        news({
+          type: 'headline',
+          paper: 'Football Weekly',
+          title: `Record goal feast: ${club(fx.h).name} ${res.hg}–${res.ag} ${club(fx.a).name}`,
+          body: `${U.plural(total, 'goal')} in one game, the most there has ever been, beating the ${prev.n} of ${prev.year}.`,
+          clubId: fx.h,
+        });
+    }
+    // the oldest and youngest scorers there have been (set quietly; they show on the world records card)
+    for (const g of res.goals || []) {
+      const p = s.players[g.pid];
+      if (!p || !p.born) continue;
+      const age = W.age(p);
+      if (age >= 35 && (!w.oldest || age > w.oldest.age))
+        w.oldest = { pid: p.id, name: W.name(p), age, club: p.clubId, year: s.year };
+      if (age <= 18 && (!w.youngest || age < w.youngest.age))
+        w.youngest = { pid: p.id, name: W.name(p), age, club: p.clubId, year: s.year };
+    }
     [
       [fx.h, fx.a, res.hg, res.ag],
       [fx.a, fx.h, res.ag, res.hg],
@@ -184,6 +209,20 @@
       if (!isFull(id)) return;
       const cr = clubRec(id),
         m = { gf, ga, opp, year: s.year, comp: fx.comp };
+      // the longest winning run too (a feed line when your own club passes its best, from five wins)
+      cr.wins = gf > ga ? (cr.wins || 0) + 1 : 0;
+      if (cr.wins >= 4 && (!cr.winRun || cr.wins > cr.winRun.n)) {
+        const prev = cr.winRun;
+        cr.winRun = { n: cr.wins, year: s.year };
+        if (prev && prev.n >= 5 && W.isUser(id) && newsworthy())
+          news({
+            type: 'club',
+            title: `Club record: ${poss(club(id).name)} longest winning run`,
+            body: `${U.plural(cr.wins, 'win')} in a row, past the ${prev.n} of ${prev.year}.`,
+            clubId: id,
+            fxId: fx.id,
+          });
+      }
       // the current unbeaten run, and the longest the club has had since the save began
       cr.run = gf >= ga ? (cr.run || 0) + 1 : 0;
       if (cr.run >= 5 && (!cr.unbeaten || cr.run > cr.unbeaten.n)) {
@@ -404,6 +443,106 @@
           clubId: toId,
         });
     }
+  };
+
+  // The biggest crowd there has been at a game. A new mark is news only when it is your own club's, or well past the old one
+  // (3% or more, and no more than once a season, so a ground filling up a little more each week does not fill the feed).
+  R.noteCrowd = function (c, att, fx) {
+    const w = store().world,
+      prev = w.crowd;
+    if (prev && att <= prev.n) return;
+    w.crowd = { n: att, club: c.id, opp: fx.a, year: S().year, day: S().day };
+    if (!prev || !newsworthy()) return;
+    const mine = W.isUser(c.id),
+      big = att >= prev.n * 1.03 && prev.year !== S().year;
+    if (mine || big)
+      news({
+        type: mine ? 'club' : 'headline',
+        paper: mine ? undefined : 'Football Weekly',
+        title: `Record crowd: ${U.plural(att, 'fan')} at ${c.stadium ? c.stadium.name : c.name}`,
+        body: `The biggest attendance there has been at a game, past the ${prev.n.toLocaleString()} of ${prev.year}.`,
+        clubId: c.id,
+      });
+  };
+
+  // The most goals one player has scored in a season, taken at the season's end from the players' season records. The first
+  // mark is set quietly; a higher one later is a headline.
+  R.noteSeasonGoals = function () {
+    const s = S(),
+      w = store().world;
+    /** @type {{n: number, p: any} | null} */
+    let best = null;
+    for (const p of Object.values(s.players)) {
+      const g = p.season && p.season.goals;
+      if (g >= 20 && (!best || g > best.n)) best = { n: g, p };
+    }
+    if (!best || (w.seasonGoals && best.n <= w.seasonGoals.n)) return;
+    const prev = w.seasonGoals,
+      p = best.p;
+    w.seasonGoals = { n: best.n, pid: p.id, name: W.name(p), club: p.clubId, year: s.year };
+    if (prev && newsworthy())
+      news({
+        type: 'headline',
+        paper: 'Football Weekly',
+        title: `Record season: ${W.name(p)} scores ${best.n}`,
+        body: `The most goals one player has scored in a season, past the ${prev.n} of ${prev.name} in ${prev.year}.`,
+        pid: p.id,
+        clubId: p.clubId,
+      });
+  };
+
+  // The most assists one player has made in a season (from 15), kept quietly beside the goals mark.
+  R.noteSeasonAssists = function () {
+    const s = S(),
+      w = store().world;
+    /** @type {any} */
+    let best = null,
+      n = 0;
+    for (const p of Object.values(s.players)) {
+      const a = (p.season && p.season.ast) || 0;
+      if (a >= 15 && a > n) {
+        best = p;
+        n = a;
+      }
+    }
+    if (!best || (w.seasonAssists && n <= w.seasonAssists.n)) return;
+    w.seasonAssists = { n, pid: best.id, name: W.name(best), club: best.clubId, year: s.year };
+  };
+
+  // The youngest player to make a senior debut, set quietly when a player's first game is played.
+  R.noteDebut = function (p) {
+    const w = store().world,
+      age = W.age(p);
+    if (!p.born || age > 17 || (w.debut && age >= w.debut.age)) return;
+    w.debut = { pid: p.id, name: W.name(p), age, club: p.clubId, year: S().year };
+  };
+
+  // The player with the most international caps (retired players count), worked out when asked.
+  R.mostCaps = function () {
+    /** @type {any} */
+    let best = null;
+    for (const p of Object.values(S().players)) {
+      const c = (p.intl && p.intl.caps) || 0;
+      if (c >= 50 && (!best || c > best.n)) best = { n: c, p };
+    }
+    return best ? { n: best.n, pid: best.p.id, name: W.name(best.p), nat: best.p.nat } : null;
+  };
+
+  // The club with the most trophies in the save: league titles and cup wins counted from the archive
+  R.mostTrophies = function () {
+    const n = {};
+    for (const e of S().archive || []) {
+      for (const id in e.comps || {}) {
+        const w = e.comps[id].champion;
+        if (w) n[w] = (n[w] || 0) + 1;
+      }
+      for (const id in e.cups || {}) {
+        const w = e.cups[id].winner;
+        if (w) n[w] = (n[w] || 0) + 1;
+      }
+    }
+    const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+    return top ? { club: top[0], n: top[1] } : null;
   };
 
   // ---------- All-time lists (players + retired + the club's historical legends) ----------
@@ -742,6 +881,21 @@
     }
     if (!st.hist) st.hist = [[store().since, 'Capacity', st.cap]]; // seeded before any change it records
     return st;
+  };
+  // A club moves to a new ground: a new name, a new opening year and about 40% more seats; the old name is kept (stadium.was)
+  // and the move is entered in the ground's history. Returns false for a club that has no ground to leave or has moved already.
+  R.moveGround = function (c) {
+    const st = c.stadium && R.stadium(c);
+    if (!st || !c.city || st.moved) return false;
+    const name = `${c.city} ${U.pick(['Arena', 'Park', 'Stadium', 'Dome'])}`;
+    if (name === st.name) return false;
+    st.was = st.name;
+    st.name = name;
+    st.moved = S().year;
+    st.opened = S().year;
+    st.cap = Math.round((st.cap * 1.4) / 500) * 500;
+    st.hist.push([S().year, `Moved to ${name}`, st.cap]);
+    return true;
   };
   // All capacity growth goes through here: history, and a story for the user's club
   R.expandStadium = function (c, add, why) {

@@ -1406,6 +1406,24 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
   FM.clubOf = realClub;
 }
 
+// ---- a club moves to a new ground ----
+{
+  const real = FM.S;
+  FM.S = { year: 2031 };
+  const c = {
+    id: 'a',
+    city: 'Marlow',
+    stadium: { name: 'Old Ground', cap: 20000, opened: 1950, hist: [[2000, 'Capacity', 20000]] },
+  };
+  let moved = false;
+  for (let i = 0; i < 40 && !moved; i++) moved = FM.Records.moveGround(c);
+  ok(moved && c.stadium.name.startsWith('Marlow ') && c.stadium.cap === 28000, 'a club can move to a bigger ground');
+  eq(c.stadium.was, 'Old Ground', 'the old ground is remembered');
+  eq(c.stadium.opened, 2031, 'the new ground opens this year');
+  ok(!FM.Records.moveGround(c), 'a club moves only once');
+  FM.S = real;
+}
+
 // ---- a club's longest unbeaten run ----
 {
   const real = FM.S;
@@ -1413,15 +1431,44 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
     year: 2031,
     comps: { L: { type: 'league' } },
     clubs: { a: { id: 'a', name: 'Albion', sim: 'full' }, b: { id: 'b', name: 'Bridge', sim: 'minimal' } },
+    players: {
+      old: { id: 'old', born: 1990, clubId: 'a', name: 'Old' },
+      kid: { id: 'kid', born: 2014, clubId: 'a', name: 'Kid' },
+    },
     records: { since: 2030, clubs: {}, h2h: {}, heat: {}, world: {} },
   };
-  const play = (hg, ag) => FM.Records.onMatch({ id: 'f', comp: 'L', h: 'a', a: 'b' }, { hg, ag });
+  const play = (hg, ag, goals) => FM.Records.onMatch({ id: 'f', comp: 'L', h: 'a', a: 'b' }, { hg, ag, goals });
   for (let i = 0; i < 7; i++) play(1, 0);
   eq(FM.S.records.clubs.a.unbeaten.n, 7, 'seven games without defeat is a run of seven');
   play(0, 2);
   eq(FM.S.records.clubs.a.run, 0, 'a defeat ends the run');
   for (let i = 0; i < 3; i++) play(2, 2);
   eq(FM.S.records.clubs.a.unbeaten.n, 7, 'a shorter run does not replace the record');
+  eq(FM.S.records.clubs.a.winRun.n, 7, 'seven wins in a row is a winning run of seven');
+  play(6, 4);
+  eq(FM.S.records.world.goals.n, 10, 'a ten-goal game sets the world mark');
+  play(5, 4);
+  play(1, 0, [{ pid: 'old' }, { pid: 'kid' }]);
+  eq(FM.S.records.world.oldest.age, 41, 'the oldest scorer is kept');
+  eq(FM.S.records.world.youngest.age, 17, 'the youngest scorer is kept');
+  FM.S.players.old.season = { goals: 31 };
+  FM.Records.noteSeasonGoals();
+  FM.S.players.kid.season = { goals: 25 };
+  FM.Records.noteSeasonGoals();
+  FM.S.players.kid.season = { goals: 0, ast: 17 };
+  FM.Records.noteSeasonAssists();
+  eq(FM.S.records.world.seasonAssists.n, 17, 'the most assists in a season is kept');
+  FM.S.players.old.intl = { caps: 80 };
+  eq(FM.Records.mostCaps().n, 80, 'the most caps is found');
+  FM.S.players.old.intl = null;
+  FM.Records.noteDebut(FM.S.players.old);
+  FM.Records.noteDebut(FM.S.players.kid);
+  eq(FM.S.records.world.debut.age, 17, 'the youngest debut is kept (and a veteran is not one)');
+  eq(FM.S.records.world.seasonGoals.n, 31, 'the most goals in a season is kept');
+  FM.Records.noteCrowd({ id: 'a', name: 'Albion' }, 40000, { a: 'b' });
+  FM.Records.noteCrowd({ id: 'a', name: 'Albion' }, 39000, { a: 'b' });
+  eq(FM.S.records.world.crowd.n, 40000, 'the biggest crowd is kept');
+  eq(FM.S.records.world.goals.n, 10, 'a smaller game does not');
   FM.S = real;
 }
 
@@ -1451,6 +1498,62 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
   FM.W.squadTarget = () => 25;
   T.sagas();
   eq(FM.S.sagas.length, 1, 'a rumour not yet due stays open');
+  // the bid, half way through, when it is your player
+  {
+    const realAdd = FM.News.add,
+      realIs = FM.W.isUser,
+      got = [];
+    FM.News.add = (n) => got.push(n.title);
+    FM.W.isUser = (id) => id === 'b';
+    FM.S.day = 15;
+    FM.S.sagas = [{ pid: 'p1', cid: 'a', due: 20, mid: 14, y: 2031 }];
+    T.sagas();
+    T.sagas();
+    FM.W.isUser = realIs;
+    FM.News.add = realAdd;
+    FM.S.day = 10;
+    // a second club can join the race (tried until it does: it is a three in ten chance)
+    {
+      const realAdd3 = FM.News.add,
+        realSide = FM.W.isUserSide,
+        out = [];
+      FM.News.add = (n) => out.push(n.title);
+      FM.W.isUser = (id) => id === 'b';
+      FM.W.isUserSide = (id) => id === 'b';
+      FM.S.clubs.r = { id: 'r', name: 'Rovers', rep: 58, budget: 1e9, sim: 'full' };
+      FM.S.day = 15;
+      for (let i = 0; i < 80 && !out.some((t) => /join the race/.test(t)); i++)
+        ((FM.S.sagas = [{ pid: 'p1', cid: 'a', due: 20, mid: 14, y: 2031 }]), T.sagas());
+      delete FM.S.clubs.r;
+      FM.W.isUser = realIs;
+      FM.W.isUserSide = realSide;
+      FM.News.add = realAdd3;
+      FM.S.day = 10;
+      ok(
+        out.some((t) => /join the race/.test(t)),
+        'a rival can join the race for your player',
+      );
+    }
+    // and a collapse after a bid is a refusal
+    {
+      const realAdd2 = FM.News.add,
+        out = [];
+      FM.News.add = (n) => out.push(n.title);
+      FM.W.isUser = (id) => id === 'b';
+      FM.S.day = 25;
+      const budget = FM.S.clubs.a.budget;
+      FM.S.clubs.a.budget = 0; // (the talks collapse: they cannot pay)
+      FM.S.sagas = [{ pid: 'p1', cid: 'a', due: 20, mid: 14, bid: true, y: 2031 }];
+      T.sagas();
+      FM.S.clubs.a.budget = budget;
+      FM.W.isUser = realIs;
+      FM.News.add = realAdd2;
+      FM.S.day = 10;
+      ok(/turned down/.test(out[0] || ''), 'a rumour that ends after a bid says the bid was turned down');
+    }
+    eq(got.length, 1, 'a bid for your player is one line in the feed, once');
+    ok(/bid/.test(got[0] || ''), 'and it says so');
+  }
   FM.S.day = 21;
   for (let i = 0; i < 60 && !signed.length; i++) {
     FM.S.sagas = [{ pid: 'p1', cid: 'a', due: 20, y: 2031 }];
@@ -1586,6 +1689,15 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
   );
   FM.S.archive = [{ year: FM.S.year - 2, cups: { lc: { name: 'League Cup', winner: 'b', runnerUp: 'a' } } }];
   ok(!ask().some((q) => q.body.includes('lost the')), 'an older lost final does not');
+  const realSq = FM.W.squad;
+  FM.W.squad = () => [{ ...star, id: 'x1', fn: 'Ray', ln: 'Cole', nat: 'ENG' }];
+  ok(
+    ask().some((q) => q.body.includes('The fans call') && q.body.includes('Does he live up to it')),
+    'a nicknamed player of yours comes up in the press',
+  );
+  FM.W.squad = () => [{ ...star, ca: 60 }];
+  ok(!ask().some((q) => q.body.includes('The fans call')), 'a player without a nickname does not');
+  FM.W.squad = realSq;
   FM.S.archive = [];
   FM.S.user.history = [{ year: 2028, club: 'a', trophies: ['League Cup'] }];
   ok(!ask().some((q) => q.body.includes('last season')), 'an older season does not');
@@ -1694,6 +1806,175 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
   ok(-cost('tour') <= 0.4 * rev + 1, 'the tour pays a small club at most 40% of its revenue');
   ok(cost('tour') < 0, 'the tour is income, not a cost');
   FM.Finance.revenue = realRev;
+}
+
+// A centre-back with slightly better numbers does not take the penalty over a forward
+{
+  const mk = (id, pos, f) => ({
+    id,
+    pos,
+    traits: [],
+    attrs: { finishing: f, composure: f, technique: f, passing: f, vision: f },
+  });
+  const cb = mk(1, 'CB', 15),
+    st = mk(2, 'ST', 14);
+  eq(FM.Matchday.bestTaker([cb, st], 'pen').id, 2, 'a forward takes the penalty over a slightly better centre-back');
+  eq(FM.Matchday.bestTaker([mk(3, 'CB', 19), st], 'pen').id, 3, 'a far better centre-back still takes it');
+}
+// A calm first feed: the world's news in a new career's first weeks arrives read; the own club's does not
+{
+  const realS = FM.S;
+  const mkS = (day, games) => ({
+    news: [],
+    archive: [],
+    day,
+    year: 2027,
+    clubs: {},
+    players: {},
+    user: {
+      clubId: 'c1',
+      joinedClubYear: 2027,
+      stats: { games },
+      follows: { clubs: [], players: [], comps: [], nations: [] },
+    },
+  });
+  FM.S = mkS(2, 0);
+  const w = FM.News.add({ type: 'world', title: 'Elsewhere', clubId: 'c9' }),
+    mine = FM.News.add({ type: 'story', title: 'Ours', clubId: 'c1' });
+  eq(w.read, true, 'the world news of a first week arrives already read');
+  eq(mine.read, false, 'the own club news does not');
+  FM.S = mkS(20, 0);
+  eq(
+    FM.News.add({ type: 'world', title: 'Later', clubId: 'c9' }).read,
+    false,
+    'after the first weeks it counts as unread',
+  );
+  FM.S = mkS(2, 5);
+  eq(
+    FM.News.add({ type: 'world', title: 'Old career', clubId: 'c9' }).read,
+    false,
+    'a manager who has played is not new',
+  );
+  FM.S = realS;
+}
+// The first aims: the opening match, then a signing
+{
+  const realS = FM.S,
+    realWin = FM.Season.windowOpen;
+  FM.S = { archive: [], user: { aims: { step: 0, base: 0, msg: null }, stats: { games: 0, w: 0, bought: 0 } } };
+  const u = FM.S.user;
+  ok(/opening match/.test(FM.Season.aim().title), 'the first aim is the opening match');
+  u.stats.games = 1;
+  u.stats.w = 1;
+  eq(FM.Season.aim().title, 'First win', 'a win is celebrated');
+  u.aims.msg = null;
+  FM.Season.windowOpen = () => true;
+  ok(/sign one player/.test(FM.Season.aim().title), 'then the aim is a signing while the window is open');
+  u.stats.bought = 1;
+  eq(FM.Season.aim().title, 'First signing', 'a signing is celebrated');
+  u.aims.msg = null;
+  eq(FM.Season.aim(), null, 'then no more aims');
+  FM.Season.windowOpen = realWin;
+  FM.S = realS;
+}
+// The club with the most trophies in the archive
+{
+  const realS = FM.S;
+  FM.S = {
+    archive: [
+      { comps: { L: { champion: 'a' } }, cups: { c: { winner: 'b' } } },
+      { comps: { L: { champion: 'a' } }, cups: { c: { winner: 'a' } } },
+    ],
+  };
+  eq(JSON.stringify(FM.Records.mostTrophies()), '{"club":"a","n":3}', 'trophies are counted across titles and cups');
+  FM.S = { archive: [] };
+  eq(FM.Records.mostTrophies(), null, 'none before a season is archived');
+  FM.S = realS;
+}
+// The best academy of the season
+{
+  const realS = FM.S,
+    realAge = FM.W.age;
+  const pl = (id, youth, apps) => [id, { id, youth, clubId: 'x', retired: false, season: { apps } }];
+  FM.S = {
+    clubs: { x: { comp: 'L' }, a: {}, b: {} },
+    comps: { L: { tier: 1 } },
+    players: Object.fromEntries([
+      ...[1, 2, 3, 4, 5].map((i) => pl('a' + i, 'a', 10)),
+      ...[1, 2, 3, 4, 5, 6].map((i) => pl('b' + i, 'b', 20)),
+      pl('c1', 'a', 30),
+    ]),
+  };
+  FM.W.age = () => 20;
+  const r = FM.Season.bestAcademy();
+  eq(r && r.club, 'b', 'the academy with the most senior games from five or more graduates wins');
+  eq(r && r.n, 6, 'its graduates are counted');
+  FM.W.age = () => 25;
+  eq(FM.Season.bestAcademy(), null, 'graduates older than 23 do not count');
+  FM.W.age = realAge;
+  FM.S = realS;
+}
+// A homegrown player costs a tenth more where the buyer's league has homegrown places
+{
+  const realS = FM.S,
+    realRules = FM.Reg.rulesFor,
+    realHg = FM.Reg.homegrown;
+  FM.S = { user: { clubId: 'me' }, clubs: { me: { id: 'me', nat: 'ENG' }, sel: { id: 'sel', nat: 'ENG' } } };
+  const p = { clubId: 'sel', form: [] };
+  FM.Reg.rulesFor = () => ({ hg: 8 });
+  FM.Reg.homegrown = () => true;
+  eq(FM.Transfers.askExtra(p), 1.1, 'a homegrown player from a club in the same nation costs a tenth more');
+  FM.Reg.homegrown = () => false;
+  eq(FM.Transfers.askExtra(p), 1, 'a player who is not homegrown does not');
+  FM.Reg.homegrown = () => true;
+  FM.Reg.rulesFor = () => ({});
+  eq(FM.Transfers.askExtra(p), 1, 'nor where the league has no homegrown places');
+  FM.Reg.rulesFor = realRules;
+  FM.Reg.homegrown = realHg;
+  FM.S = realS;
+}
+// An AI club's habit at corners: fixed by the club, and an explicit choice wins
+{
+  const h = (id) => FM.Match.cornerHabit({ id });
+  eq(h('ab'), h('ab'), 'a club defends corners the same way every time');
+  const seen = new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map(h));
+  ok(seen.has('zonal') && seen.has('man') && seen.has(''), 'clubs differ: zonal, man-to-man and mixed all occur');
+  eq(FM.Match.cornerHabit({ id: 'a', tactic: { spDef: 'man' } }), 'man', 'a set habit wins');
+}
+// Nicknames earned by deeds
+{
+  const mk = (pos, goals, apps, spells) => ({
+    id: 'z1',
+    pos,
+    ca: 60,
+    retired: false,
+    born: 2000,
+    career: { goals, apps, spells: new Array(spells).fill({}) },
+  });
+  eq(FM.W.nickname(mk('ST', 210, 400, 3)), 'The Machine', 'a forward with 200 career goals is The Machine');
+  eq(FM.W.nickname(mk('CB', 5, 320, 1)), 'Mr Loyal', 'a one-club man with 300 games is Mr Loyal');
+  eq(FM.W.nickname(mk('CM', 30, 650, 4)), 'Mr Reliable', '600 games earn Mr Reliable');
+  eq(FM.W.nickname(mk('CM', 30, 100, 2)), '', 'an ordinary player has none');
+}
+// First cap: a graduate of your own academy is named in the line
+{
+  const realAdd = FM.News.add,
+    realS = FM.S;
+  const got = [];
+  FM.News.add = (n) => got.push(n);
+  FM.S = { user: { clubId: 'c1' }, clubs: { c1: { id: 'c1', name: 'Mine' } }, players: {} };
+  const p = { id: 'p1', nat: 'ENG', pos: 'ST', youth: 'c1', clubId: 'c1', ca: 60, born: 2008, name: 'A B' };
+  const team = { name: 'Test' };
+  try {
+    FM.Stories.firstCap(p, team, team);
+    p.youth = 'other';
+    FM.Stories.firstCap(p, team, team);
+  } finally {
+    FM.News.add = realAdd;
+    FM.S = realS;
+  }
+  ok(got[0] && /your academy/.test(got[0].sub), 'first cap names an own graduate');
+  ok(got[1] && !/your academy/.test(got[1].sub), 'first cap leaves others alone');
 }
 
 console.log(
