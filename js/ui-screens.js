@@ -1485,14 +1485,14 @@
         (f) => `<button class="chip ${T.formation === f ? 'on' : ''}" data-act="formation" data-v="${f}">${f}</button>`,
       )
       .join('')}</div>
-      <div class="row small dim" style="margin:-4px 2px 8px"><span>${D.shapeOf(T.formation)}</span><span>·</span><span>XI ${C.starText(U.avg(xi.filter(Boolean), (p) => p.ca))}</span><span>·</span><span>Familiarity ${Math.round(natCtx() ? FM.Intl.nationFam(c) : (T.fam ?? 60))}%</span>${natCtx() && c.chem != null ? `<span>·</span><span>Chemistry ${Math.round(c.chem * 100)}%</span>` : ''}<span class="grow"></span><button class="btn sm" data-act="autoXI">Auto-pick</button></div>
+      <div class="row small dim" style="margin:-4px 2px 8px"><span>${D.shapeOf(T.formation)}</span><span>·</span><span>XI ${C.starText(U.avg(xi.filter(Boolean), (p) => p.ca))}</span><span>·</span><span style="white-space:nowrap">Familiarity ${Math.round(natCtx() ? FM.Intl.nationFam(c) : (T.fam ?? 60))}%${UI.term('fam')}</span>${natCtx() && c.chem != null ? `<span>·</span><span>Chemistry ${Math.round(c.chem * 100)}%</span>` : ''}<span class="grow"></span><button class="btn sm" data-act="autoXI">Auto-pick</button></div>
       <div class="tpitch noswipe">${dots}</div>
       <div class="small dim center" style="margin:6px 0 12px">Tap a player to change him or his role. Orange ring = out of position. Bar = match fitness — auto-pick rests tired players.</div>
       <div class="card"><div class="h3">Build-up</div>${seg('buildup', D.BUILDUP)}
-        <div class="h3" style="margin-top:14px">Pressing</div>${seg('press', D.PRESS)}
+        <div class="h3" style="margin-top:14px">Pressing ${UI.term('press')}</div>${seg('press', D.PRESS)}
         <div class="h3" style="margin-top:14px">Width</div>${seg('width', D.WIDTH)}
-        <div class="h3" style="margin-top:14px">Rest defence</div><div class="seg" style="margin-top:6px">${D.REST.map((v) => `<button class="${(T.rest || 'Three') === v ? 'on' : ''}" data-act="tac" data-k="rest" data-v="${v}">${v} back</button>`).join('')}</div>
-        <div class="row" style="margin-top:14px"><div class="grow"><div class="h3">Inverted full-backs</div><div class="small dim">Full-backs step into midfield in possession</div></div><button class="btn sm ${T.invFB ? 'pri' : ''}" data-act="invfb">${T.invFB ? 'On' : 'Off'}</button></div>
+        <div class="h3" style="margin-top:14px">Rest defence ${UI.term('rest')}</div><div class="seg" style="margin-top:6px">${D.REST.map((v) => `<button class="${(T.rest || 'Three') === v ? 'on' : ''}" data-act="tac" data-k="rest" data-v="${v}">${v} back</button>`).join('')}</div>
+        <div class="row" style="margin-top:14px"><div class="grow"><div class="h3">Inverted full-backs ${UI.term('invfb')}</div><div class="small dim">Full-backs step into midfield in possession</div></div><button class="btn sm ${T.invFB ? 'pri' : ''}" data-act="invfb">${T.invFB ? 'On' : 'Off'}</button></div>
         <div class="small muted" style="margin-top:12px;line-height:1.5">${tacticHint(T)}</div></div>
       ${coverCard(T)}
       ${natCtx() ? '' : leadershipCard(xi, arm)}
@@ -2405,7 +2405,7 @@
     const need = own && R.rulesFor(CL(p.clubId)) && R.rulesFor(CL(p.clubId)).squad;
     return `<div class="row small" style="margin-top:8px;align-items:flex-start"><span class="grow muted">Trained</span><b style="text-align:right">${where}<div class="tiny dim" style="font-weight:400">${how}</div></b></div>
         ${p.draftClub && CL(p.draftClub) ? `<div class="row small" style="margin-top:8px"><span class="grow muted">${p.uni ? 'University route' : 'Drafted'}</span><b>${p.draftYear} · ${esc(CL(p.draftClub).name)}</b></div>` : ''}
-        <div class="row small" style="margin-top:8px;align-items:flex-start"><span class="grow muted">Homegrown in</span><b style="text-align:right">${hg}${need ? `<div class="tiny" style="font-weight:400;color:var(--${t.nations.includes(own) ? 'good' : 'warn'})">${t.nations.includes(own) ? 'counts as homegrown here' : 'not homegrown here: takes a place on the squad list'}</div>` : ''}</b></div>`;
+        <div class="row small" style="margin-top:8px;align-items:flex-start"><span class="grow muted">Homegrown in ${UI.term('homegrown')}</span><b style="text-align:right">${hg}${need ? `<div class="tiny" style="font-weight:400;color:var(--${t.nations.includes(own) ? 'good' : 'warn'})">${t.nations.includes(own) ? 'counts as homegrown here' : 'not homegrown here: takes a place on the squad list'}</div>` : ''}</b></div>`;
   };
   // As national team manager: a player eligible for your nation who plays for another (or has not chosen) can be asked
   // to commit, if he has not yet been capped

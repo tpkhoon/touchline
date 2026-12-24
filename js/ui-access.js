@@ -266,6 +266,57 @@
     }
   };
   UI.tipOff = () => get('touchline.tutorial') === 'done' && !get('touchline.tips');
+  // Plain words for the terms many football fans do not know: a "?" beside the term (UI.term) opens a short explanation
+  // over whatever is on screen, and Settings lists them all
+  const TERMS = {
+    xg: [
+      'xG (expected goals)',
+      'How good the chances were. Each shot is worth between 0 and 1: its chance of being scored. A side with 2.0 xG made chances that usually bring two goals.',
+    ],
+    press: ['Pressing', 'How high up the pitch your side tries to win the ball back. A high press means more running.'],
+    rest: ['Rest defence', 'The players who stay back while you attack, ready for a counter-attack.'],
+    invfb: ['Inverted full-backs', 'Full-backs who move into midfield, not up the wing, when your side has the ball.'],
+    fam: ['Familiarity', 'How well the players know this way of playing. It grows as you use it and in pre-season.'],
+    homegrown: [
+      'Homegrown',
+      'A player who spent three seasons at clubs of a country between the ages of 15 and 21. Some leagues save squad places for them.',
+    ],
+    permit: [
+      'Work permit',
+      'Permission to play in a country. In Britain a player from abroad usually earns it with international games and club minutes.',
+    ],
+    precontract: [
+      'Pre-contract',
+      'A player in the last season of his deal agrees now to join you in the summer, with no fee to pay.',
+    ],
+    release: ['Release clause', 'A fee written into a contract. A club that pays it cannot be turned down.'],
+    sellon: ['Sell-on clause', 'The selling club gets a share of the fee the next time the player is sold.'],
+  };
+  UI.TERMS = TERMS;
+  UI.term = (k) =>
+    `<button class="qmark" data-act="term" data-k="${k}" aria-label="What is ${TERMS[k][0]}?"><span aria-hidden="true">?</span></button>`;
+  UI.acts.term = (d) => {
+    UI.hideTip();
+    const t = TERMS[d.k],
+      app = document.getElementById('app');
+    if (!t || !app) return;
+    const b = document.createElement('div');
+    b.className = 'tipbubble termbubble';
+    b.setAttribute('role', 'status');
+    b.innerHTML = `<div><b>${t[0]}.</b> ${t[1]}</div><button class="btn sm pri" data-act="termOk">Got it</button>`;
+    app.appendChild(b);
+  };
+  UI.acts.termOk = () => UI.hideTip();
+  UI.acts.termList = () =>
+    UI.sheet(
+      Object.values(TERMS)
+        .map(
+          ([n, x]) =>
+            `<div class="card flat"><div class="b">${n}</div><div class="small muted" style="margin-top:4px;line-height:1.5">${x}</div></div>`,
+        )
+        .join(''),
+      { title: 'Football terms' },
+    );
   UI.hideTip = () => document.querySelectorAll('.tipbubble').forEach((e) => e.remove());
   UI.acts.tipOk = (d) => {
     set('touchline.tips', JSON.stringify([...new Set([...tipsDone(), d.k])]));
@@ -357,7 +408,7 @@
       .join('\n');
   UI.helpExtras = () => {
     const n = readLog().length;
-    return `<button class="btn sm block" style="margin-top:8px" data-act="primer">How this world works</button><button class="btn sm block" style="margin-top:8px" data-act="tutReplay">Show the tips again</button>${n ? `<div class="row small" style="margin-top:10px"><span class="grow dim">${n} error${n > 1 ? 's' : ''} logged on this device; the problem report includes them</span><button class="btn sm" data-act="errLogClear">Clear</button></div>` : ''}`;
+    return `<button class="btn sm block" style="margin-top:8px" data-act="primer">How this world works</button><button class="btn sm block" style="margin-top:8px" data-act="termList">Football terms</button><button class="btn sm block" style="margin-top:8px" data-act="tutReplay">Show the tips again</button>${n ? `<div class="row small" style="margin-top:10px"><span class="grow dim">${n} error${n > 1 ? 's' : ''} logged on this device; the problem report includes them</span><button class="btn sm" data-act="errLogClear">Clear</button></div>` : ''}`;
   };
   UI.acts.errLogClear = () => {
     set(LOG, '[]');

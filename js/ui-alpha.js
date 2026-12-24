@@ -57,7 +57,7 @@
     const bits = [];
     if (v.k >= 40 && p.clubId)
       bits.push(
-        `<div class="row small" style="margin-top:4px"><span class="grow muted">Release clause</span><b>${p.deal && p.deal.release ? U.money(p.deal.release) : 'None'}</b></div>`,
+        `<div class="row small" style="margin-top:4px"><span class="grow muted">Release clause ${UI.term('release')}</span><b>${p.deal && p.deal.release ? U.money(p.deal.release) : 'None'}</b></div>`,
       );
     if (v.k >= 30) {
       const ag = Co.agentInfo(p);
@@ -253,7 +253,7 @@
         <div class="h3" style="margin-top:12px">Signing-on fee</div>${chipRow('ngSet', 'bonus', t.bonus, withCur([[0, 'None'], ...[4, 10, 26].map((k) => [U.roundMoney((w || t.wage) * k), U.money(U.roundMoney((w || t.wage) * k))])], t.bonus, U.money))}${custom('bonus', t.bonus)}
         <div class="h3" style="margin-top:12px">Appearance fee</div>${chipRow('ngSet', 'app', t.app, withCur([[0, 'None'], ...[0.1, 0.25, 0.5].map((f) => [Math.round((t.wage * f) / 50) * 50, U.money(Math.round((t.wage * f) / 50) * 50)])], t.app, U.money))}${custom('app', t.app)}
         ${['ST', 'W', 'WM', 'AM', 'CM'].includes(p.pos) ? `<div class="h3" style="margin-top:12px">Goal bonus</div>${chipRow('ngSet', 'goal', t.goal, withCur([[0, 'None'], ...[0.25, 0.5, 1].map((f) => [Math.round((t.wage * f) / 50) * 50, U.money(Math.round((t.wage * f) / 50) * 50)])], t.goal, U.money))}${custom('goal', t.goal)}` : ''}
-        <div class="h3" style="margin-top:12px">Release clause</div>${chipRow('ngSet', 'release', t.release, withCur([[0, 'None'], ...[1.5, 2.5, 4].map((f) => [U.roundMoney(p.value * f), `${U.money(p.value * f)}`])], t.release, U.money))}${custom('release', t.release)}
+        <div class="h3" style="margin-top:12px">Release clause ${UI.term('release')}</div>${chipRow('ngSet', 'release', t.release, withCur([[0, 'None'], ...[1.5, 2.5, 4].map((f) => [U.roundMoney(p.value * f), `${U.money(p.value * f)}`])], t.release, U.money))}${custom('release', t.release)}
         <div class="h3" style="margin-top:12px">Yearly wage rise</div>${chipRow(
           'ngSet',
           'rise',
@@ -339,7 +339,7 @@
         d.addPct,
         [[0, 'None'], ...[0.1, 0.2].map((f) => [f, `+${U.money(U.roundMoney(o.fee * f))}`])],
       )}
-      <div class="h3" style="margin-top:12px">Sell-on for ${esc(seller.name)} <span class="tiny dim">(their share of his next fee)</span></div>${chipRow(
+      <div class="h3" style="margin-top:12px">Sell-on for ${esc(seller.name)} <span class="tiny dim">(their share of his next fee)</span> ${UI.term('sellon')}</div>${chipRow(
         'ofDeal',
         'sellOn',
         d.sellOn,

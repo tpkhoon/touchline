@@ -886,6 +886,59 @@
     UI.render(anim);
     $('#main').scrollTop = 0;
   };
+  // Where you were: the screen and its sub-tabs, kept on the device for each save slot (not in the save, so moving about
+  // never writes the world), and opened again by Continue
+  const PLACE = (n) => `touchline-place-${n}`;
+  const PLACE_NAMES = {
+    home: 'Home',
+    squad: 'Squad',
+    transfers: 'Transfers',
+    league: 'League',
+    more: 'More',
+    scout: 'Scouting',
+    intl: 'International',
+    club: 'Club',
+    ntsquad: 'National squad',
+  };
+  let lastPlace = '';
+  UI.rememberPlace = function () {
+    // (settings is a detour, not where you were)
+    if (UI.tab === 'club' && UI.sub.club === 'settings') return;
+    const sub = Object.fromEntries(Object.entries(UI.sub).filter(([, v]) => typeof v === 'string'));
+    const text = JSON.stringify({ club: FM.S.user.clubId || '', tab: UI.tab, sub });
+    if (lastPlace === UI.slot + text) return;
+    lastPlace = UI.slot + text;
+    try {
+      localStorage.setItem(PLACE(UI.slot), text);
+    } catch (e) {}
+  };
+  UI.forgetPlace = function (n) {
+    lastPlace = '';
+    try {
+      localStorage.removeItem(PLACE(n));
+    } catch (e) {}
+  };
+  // Sets the tab and sub-tabs back to where they were and returns their name ('' for home or nothing kept)
+  UI.restorePlace = function () {
+    UI.tab = 'home';
+    let p = null;
+    try {
+      p = JSON.parse(localStorage.getItem(PLACE(UI.slot)));
+    } catch (e) {}
+    if (!p || p.club !== (FM.S.user.clubId || '') || !PLACE_NAMES[p.tab] || !UI.screens[p.tab]) return '';
+    Object.assign(UI.sub, p.sub);
+    UI.tab = p.tab;
+    if (p.tab === 'home') return '';
+    // (on the tactics board on a match day, say what the board was for)
+    const fx = p.tab === 'squad' && p.sub.squad === 'tactics' && W.employed() && FM.Season.userFixture();
+    if (fx) return `Picking the XI against ${FM.clubOf(W.isMine(fx.h) ? fx.a : fx.h).name}`;
+    const part = p.tab === 'squad' && p.sub.squad !== 'list' ? p.sub.squad : '';
+    return PLACE_NAMES[p.tab] + (part ? `, ${part[0].toUpperCase()}${part.slice(1)}` : '');
+  };
+  UI.acts.goHome = () => {
+    document.querySelectorAll('.toast').forEach((t) => t.remove());
+    UI.go('home');
+  };
   UI.render = function (anim) {
     if (UI.hideTip) UI.hideTip(); // (a tip belongs to the screen it was shown on)
     // (the game's screen is not up, say the title screen after a day's simulation finished behind it: nothing to draw)
@@ -893,6 +946,7 @@
     const S = FM.S,
       club = W.userClub();
     UI.applyClubTheme();
+    UI.rememberPlace();
     TABS.forEach(([k]) => $('#nav-' + k).classList.toggle('on', k === navOf(UI.tab)));
     const unread = S.news.filter(FM.News.isOpen).length;
     $('#nav-home').querySelector('.badge')?.remove();
@@ -952,7 +1006,7 @@
   // Out of work, only actions that make sense without a club run (anything club-bound — offers, talks, tactics,
   // old feed decisions — would reach for a club that isn't there). A whitelist fails safe: a toast, never a crash.
   const OUT_OF_WORK_OK =
-    /^(tab|sub|openSettings|liveEdit|liveEditPlayer|liveEditClub|liveBulk|live[A-Z]\w*|edOpenLive|ed[A-Z]\w*|wvFold|lrank[A-Z]\w*|slot|formation|tac|invfb|autoXI|fixXI|role|pickSlot|coverToggle|lnkComp|spotsFold|spotsRegion|totwComp|totwRound|awardsComp|chartsKind|fxSet|closeSheet|player|clubView|takeJob|iv[A-Z]\w*|takeJobGo|advance|skipToMatch|skipToMatchGo|simDaysAsk|simDays|simAuto|simDaysGo|simUntil|simPick|simType|simGo|simStop|expandSet|expandMode|bulkUndo|expandReroll|reviewFollow|expandEdit|expandSave|expandReset|preview|kickoff|instant|talkPick|warmPick|follow|leagueGo|post[A-Z]\w*|m[A-Z]\w*|theme|setFlag|ngSim|ngSimPreset|textSize|tut[A-Z]w*|errLogw*|setMatchView|speedDef|saveNow|exportSave|importSave|dev[A-Z]\w*|reportProblem|sendReport|shareReport|sendFeedback|sendFeedbackGo|importTo|toTitle|continue|newCareer|ng(LiveEdit|Slot|Back|Next|Club|Random|Rule|Start|Unemployed|Avatar|AvatarBg|Want|Diff|View|Suggest|DbPick|DbClear)|matchReport|share|clearRead|roundupAll|currency|statsComp|charts[A-Z]\w*|cupsView|cupsFold|foldAll|wvFoldAll|digestTable|goCups|goNeed|goNation|nation|natTab|nt[A-Z]\w*|course|installApp|sqSort|sqStat|sqAlt|sqFilter|shortlist|sf[A-Z]\w*|rf[A-Z]\w*|compare|restoreReport|dismissReport|dismissWeak)$/;
+    /^(tab|sub|openSettings|liveEdit|liveEditPlayer|liveEditClub|liveBulk|live[A-Z]\w*|edOpenLive|ed[A-Z]\w*|wvFold|lrank[A-Z]\w*|slot|formation|tac|invfb|autoXI|fixXI|role|pickSlot|coverToggle|lnkComp|spotsFold|spotsRegion|totwComp|totwRound|awardsComp|chartsKind|fxSet|closeSheet|player|clubView|takeJob|iv[A-Z]\w*|takeJobGo|advance|skipToMatch|skipToMatchGo|simDaysAsk|simDays|simAuto|simDaysGo|simUntil|simPick|simType|simGo|simStop|expandSet|expandMode|bulkUndo|expandReroll|reviewFollow|expandEdit|expandSave|expandReset|preview|kickoff|instant|talkPick|warmPick|follow|leagueGo|post[A-Z]\w*|m[A-Z]\w*|theme|setFlag|ngSim|ngSimPreset|textSize|tut[A-Z]w*|errLogw*|setMatchView|speedDef|saveNow|exportSave|importSave|dev[A-Z]\w*|reportProblem|sendReport|shareReport|sendFeedback|sendFeedbackGo|importTo|toTitle|continue|newCareer|ng(LiveEdit|Slot|Back|Next|Club|Random|Rule|Start|Unemployed|Avatar|AvatarBg|Want|Diff|View|Suggest|DbPick|DbClear)|matchReport|share|clearRead|roundupAll|currency|statsComp|charts[A-Z]\w*|cupsView|cupsFold|foldAll|wvFoldAll|digestTable|goCups|goHome|goNeed|term|termOk|termList|goNation|nation|natTab|nt[A-Z]\w*|course|installApp|sqSort|sqStat|sqAlt|sqFilter|shortlist|sf[A-Z]\w*|rf[A-Z]\w*|compare|restoreReport|dismissReport|dismissWeak)$/;
   // A club badge anywhere opens that club's overview, except where choosing the club is the point of the button,
   // and not during a match
   const CREST_KEEP = /^(ngClub|ngRandom|clubView|clubGoMine|takeJob)$/;
@@ -1284,7 +1338,21 @@
     if (!(await UI.load(+d.n))) return;
     try {
       UI.applyTheme();
-      UI.mount();
+      const place = UI.restorePlace();
+      try {
+        UI.mount();
+      } catch (e) {
+        // (a place that no longer draws is not worth losing the career over: home always does)
+        if (!place) throw e;
+        console.warn('could not reopen the last screen', e);
+        UI.tab = 'home';
+        UI.mount();
+      }
+      if (place)
+        UI.toast(place.startsWith('Picking') ? place : `Back where you were: ${place}`, 4000, {
+          label: 'Home',
+          act: 'goHome',
+        });
       UI.finishPendingDay();
     } catch (e) {
       // (an error after the save was read used to leave the title screen as it was: say what happened)
@@ -2264,6 +2332,7 @@
       await step('Saving your career', 95);
       FM.Stories.welcome();
       UI.slot = NG.slot;
+      UI.forgetPlace(NG.slot);
       UI.save();
       UI.tab = 'home';
       UI._newCareer = true; // (the first-time tutorial follows a new career)

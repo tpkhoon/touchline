@@ -2867,3 +2867,30 @@ tr.tap {
   text-align: left;
   line-height: 1.4;
 }
+
+/* "?" beside a term: a small ring with a 44px target that does not push the line apart */
+.qmark {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -14px -8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  vertical-align: middle;
+}
+.qmark span {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid currentcolor;
+  border-radius: 50%;
+  font: 700 11px/1 var(--font);
+  opacity: 0.6;
+}
+.termbubble {
+  z-index: 200;
+}

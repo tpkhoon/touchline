@@ -1168,7 +1168,8 @@
     return c ? U.avg(W.pickXI(c.id, S().user.tactic).xi.filter(Boolean), (p) => p.ca) : 60;
   };
   const mid = (r) => (r ? (r[0] + r[1]) / 2 : null);
-  function sfApply(players) {
+  // (slack widens the age limits by some years and the fee and wage limits by a factor: for the closest players)
+  function sfApply(players, slack = { age: 0, money: 1 }, limit = Infinity) {
     const f = UI._sf,
       s = S(),
       me = club(),
@@ -1176,13 +1177,13 @@
     const aMin = f.ageMin === '' ? 0 : +f.ageMin,
       aMax = f.ageMax === '' ? 99 : +f.ageMax;
     const needView = f.level !== 'any' || f.price !== 'any' || f.ability !== 'any' || f.potential !== 'any';
-    return players.filter((p) => {
+    const fits = (p) => {
       if (Array.isArray(f.pos) && f.pos.length && !f.pos.includes(p.pos)) return false;
       if (f.side !== 'any' && p.side !== f.side) return false;
       if (f.foot !== 'any' && p.foot !== f.foot) return false;
       const a = W.age(p),
         [lo, hi] = SF_AGE[f.age];
-      if (a < lo || a > hi || a < aMin || a > aMax) return false;
+      if (a < Math.max(lo, aMin) - slack.age || a > Math.min(hi, aMax) + slack.age) return false;
       if (f.nat === 'home' && !(me && p.nat === me.nat)) return false;
       if (f.nat === 'foreign' && !(me && p.nat !== me.nat)) return false;
       if (f.nat !== 'any' && f.nat !== 'home' && f.nat !== 'foreign' && p.nat !== f.nat) return false;
@@ -1204,12 +1205,81 @@
         if (f.price !== 'any') {
           const fee = p.clubId ? v.fee : 0;
           if (fee == null) return false;
-          if (f.price === 'budget' ? fee > (me ? me.budget : 0) : fee > SF_PRICE()[f.price]) return false;
+          if (fee > slack.money * (f.price === 'budget' ? (me ? me.budget : 0) : SF_PRICE()[f.price])) return false;
         }
       }
-      if (f.wage !== 'any' && me && FM.Transfers.wageDemand(p, me) > SF_WAGE()[f.wage]) return false;
+      if (f.wage !== 'any' && me && FM.Transfers.wageDemand(p, me) > SF_WAGE()[f.wage] * slack.money) return false;
       return true;
-    });
+    };
+    // (a loop, not a filter: with a limit it stops as soon as it has enough, before the scouts judge the whole market)
+    const out = [];
+    for (const p of players) {
+      if (out.length >= limit) break;
+      if (fits(p)) out.push(p);
+    }
+    return out;
+  }
+  // A search that finds nobody still answers: the players a little over the age, fee or wage limits, or else those who
+  // fit with one filter left out (the position is the last to go). null when nothing is filtered or nothing is close.
+  const SF_DROP = {
+    price: 'fee',
+    wage: 'wage',
+    potential: 'potential',
+    ability: 'ability',
+    level: 'level',
+    contract: 'contract',
+    avail: 'availability',
+    ageMin: 'lowest age',
+    ageMax: 'highest age',
+    age: 'age',
+    foot: 'foot',
+    side: 'side',
+    comp: 'league',
+    nat: 'nationality',
+    pos: 'position',
+  };
+  function sfClosest(base) {
+    const f = UI._sf,
+      on = (k) => sfIsOn(k, f[k]);
+    if (!sfActive()) return null;
+    // Cheapest first where money is what is in the way (the closest to affordable), else the most valuable first; the
+    // search stops at thirty, of which the ten your scouts rate best are shown
+    const up = base.slice().sort((a, b) => a.value - b.value),
+      down = up.slice().reverse(),
+      find = (money, slack) => sfApply(money ? up : down, slack, 30);
+    if (['age', 'ageMin', 'ageMax', 'price', 'wage'].some(on)) {
+      const hits = find(on('price') || on('wage'), { age: 2, money: 1.5 });
+      if (hits.length)
+        return { why: 'These are up to two years outside your ages, or half as much again in fee or wage.', hits };
+    }
+    for (const k of Object.keys(SF_DROP)) {
+      if (!on(k)) continue;
+      const keep = f[k];
+      f[k] = SF_DEFAULT()[k];
+      const hits = find(k === 'price' || k === 'wage');
+      f[k] = keep;
+      if (hits.length) return { why: `These fit everything but your ${SF_DROP[k]} filter.`, hits };
+    }
+    return null;
+  }
+  // (working it out reads the whole market a few times over, so it is kept until the filters, the day or the list change)
+  let sfKept = null;
+  const sfClosestKept = (base) => {
+    const at = S(),
+      key = JSON.stringify([sfSnapshot(), at.year, at.day, base.length, base[0] && base[0].id]);
+    if (!sfKept || sfKept.at !== at || sfKept.key !== key) sfKept = { at, key, found: sfClosest(base) };
+    return sfKept.found;
+  };
+  // The list for an empty result: ten of the closest, under a line saying how they differ
+  function sfNone(base, none) {
+    const c = sfClosestKept(base);
+    if (!c) return `<div class="empty">${none}</div>`;
+    const list = sfSort(
+      c.hits.map((p) => ({ p, v: FM.Scouting.view(p) })),
+      (x) => x.p,
+      (a, b) => b.v.score - a.v.score || b.p.ca - a.p.ca,
+    ).slice(0, 10);
+    return `<div class="small" style="padding:10px 0;line-height:1.5"><b>Nobody fits every filter.</b> ${esc(c.why)}</div>${list.map(({ p, v }) => reportRow(p, v)).join('')}`;
   }
   // Sorting a list of players by what you know of them: his ability or potential as your scouts judge it (a range's
   // middle; unknown last), his value, age, or when his contract ends. 'default' keeps each list's own order.
@@ -1596,6 +1666,7 @@
       );
     if (q.region !== 'any') ps = ps.filter((p) => FM.Scouting.regionsOf(p).includes(q.region));
     // the cheap filters first, so the scouting estimates are worked out only for what's left
+    const base = ps;
     ps = sfSort(
       sfApply(ps),
       (p) => p,
@@ -1612,7 +1683,7 @@
         ps
           .slice(0, UI._sf.limit)
           .map((p) => reportRow(p, FM.Scouting.view(p)))
-          .join('') || '<div class="empty">No matches</div>'
+          .join('') || sfNone(base, 'No matches')
       }</div>${sfFoot(ps.length, Math.min(ps.length, UI._sf.limit))}`;
   }
   UI.acts.q = (d) => {
@@ -1622,7 +1693,8 @@
 
   UI._fq = { pos: 'any' };
   function freeView() {
-    let ps = sfApply(Object.values(S().players).filter((p) => !p.clubId && !p.retired && FM.Scouting.scoutable(p)));
+    const base = Object.values(S().players).filter((p) => !p.clubId && !p.retired && FM.Scouting.scoutable(p));
+    let ps = sfApply(base);
     ps = sfSort(
       ps.map((p) => ({ p, v: FM.Scouting.view(p) })),
       (x) => x.p,
@@ -1634,7 +1706,7 @@
         ps
           .slice(0, UI._sf.limit)
           .map(({ p, v }) => reportRow(p, v))
-          .join('') || '<div class="empty">No free agents.</div>'
+          .join('') || sfNone(base, 'No free agents.')
       }</div>${sfFoot(ps.length, Math.min(ps.length, UI._sf.limit))}`;
   }
   UI.acts.fq = (d) => {
@@ -1845,7 +1917,7 @@
     if (t === 'shots')
       body.innerHTML = `<div class="card"><div class="h3">The match in numbers</div>${MV.matchBars(m)}</div>
       <div class="card"><div class="h3">Shot map</div><div class="tiny dim">Circle size = xG · filled = goal · ringed = on target · faded = off target / blocked</div>${MV.shotMap(m)}<div class="row tiny" style="justify-content:space-between;margin-top:6px"><span style="color:${colOf(op)}">◀ ${esc(op.club.name)} attack</span><span style="color:${colOf(me)}">${esc(me.club.name)} attack ▶︎</span></div></div>
-      <div class="card"><div class="h3">xG timeline</div><div class="tiny dim">Each step is a shot; a ring is a goal; a red mark a sending-off; ▾ a substitution</div>${MV.xgTimeline(m)}</div>
+      <div class="card"><div class="h3">xG timeline ${UI.term('xg')}</div><div class="tiny dim">Each step is a shot; a ring is a goal; a red mark a sending-off; ▾ a substitution</div>${MV.xgTimeline(m)}</div>
       <div class="card"><div class="h3">Who was threatening</div><div class="tiny dim">${esc(m.sides[0].club.name)} above the line, ${esc(m.sides[1].club.name)} below: how dangerous each side was, minute by minute</div>${MV.momentumChart(m)}</div>
       <div class="card"><div class="h3">Shooters</div>${MV.shooters(m)}</div>
       <div class="card"><div class="h3">Chance types</div>${MV.typeTable(m)}</div>`;
