@@ -192,6 +192,42 @@
           clubId: fx.h,
         });
     }
+    // a single big deed names a player for good: a hat-trick in a final, or five goals in one game
+    const scored = {};
+    for (const g of res.goals || []) scored[g.pid] = (scored[g.pid] || 0) + 1;
+    for (const pid in scored) {
+      const p = s.players[pid],
+        deed = fx.final && scored[pid] >= 3 ? 'Mr Final' : scored[pid] >= 5 ? 'Five-Star' : '';
+      if (!p || !deed || p.deed) continue;
+      p.deed = deed;
+      if (W.nickname(p) !== deed || !club(p.clubId)) continue; // (a greater name of his career stands)
+      news({
+        type: W.isUser(p.clubId) ? 'club' : 'headline',
+        paper: 'Football Weekly',
+        title: `${W.name(p)} is "${deed}" now`,
+        body: `${U.plural(scored[pid], 'goal')} ${deed === 'Mr Final' ? 'in a final' : 'in one game'} for ${club(p.clubId).name}, and the fans have a name for him.`,
+        pid: p.id,
+        clubId: p.clubId,
+      });
+    }
+    // the fastest goal: matches are timed in minutes, so a first-minute goal is given its second from the game and the
+    // scorer (the same every time it is asked), with the very earliest the rarest
+    for (const g of res.goals || []) {
+      const p = s.players[g.pid];
+      if (!p || g.pen || !(parseInt(g.min, 10) <= 1)) continue;
+      const secs = 8 + Math.floor(52 * Math.cbrt((U.hash(`${fx.id}:${s.year}:${g.pid}`) % 1000) / 1000));
+      if (w.fastest && secs >= w.fastest.secs) continue;
+      const prev = w.fastest;
+      w.fastest = { pid: p.id, name: W.name(p), secs, club: p.clubId, year: s.year };
+      if (prev && newsworthy() && club(p.clubId))
+        news({
+          type: 'headline',
+          paper: 'Football Weekly',
+          title: `Fastest goal ever: ${W.name(p)} scores after ${U.plural(secs, 'second')}`,
+          body: `The quickest there has ever been for ${club(p.clubId).name}, beating the ${U.plural(prev.secs, 'second')} of ${prev.name} in ${prev.year}.`,
+          clubId: p.clubId,
+        });
+    }
     // the oldest and youngest scorers there have been (set quietly; they show on the world records card)
     for (const g of res.goals || []) {
       const p = s.players[g.pid];
@@ -708,7 +744,7 @@
     news({
       type: 'award',
       title: `${W.name(best)} is ${comp.name} Player of the Month for ${month}`,
-      body: `${last4(best).toFixed(2)} average over his last four games for ${club(best.clubId).name}${best.season.goals ? `, with ${best.season.goals} goal${best.season.goals === 1 ? '' : 's'} this season` : ''}.`,
+      body: `${last4(best).toFixed(2)} average over his last four games for ${club(best.clubId).name}${best.season.goals ? `, with ${best.season.goals} goal${best.season.goals === 1 ? '' : 's'} this season` : ''}.${W.nickname(best) ? ` The fans call him "${W.nickname(best)}".` : ''}`,
       pid: best.id,
       clubId: best.clubId,
     });

@@ -1,6 +1,6 @@
 # Touchline — Changelog
 
-Nov 14, 2026 · Source: [Claude Docs version](https://claude.ai/code/artifact/e233d43c-4d87-4b44-a3ed-0310bbfea1ea) · Generated from the Shipped list in [docs/ROADMAP.md](ROADMAP.md) by tools/changelog.mjs (npm run changelog); do not edit it here. Newest first.
+Dec 24, 2026 · Source: [Claude Docs version](https://claude.ai/code/artifact/e233d43c-4d87-4b44-a3ed-0310bbfea1ea) · Generated from the Shipped list in [docs/ROADMAP.md](ROADMAP.md) by tools/changelog.mjs (npm run changelog); do not edit it here. Newest first.
 
 ## Playtest feedback, round 24
 

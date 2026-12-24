@@ -121,6 +121,7 @@
     return `${hero}
       ${UI.simDetailCard()}
       ${UI.poachCards()}
+      ${needsCard(s, waiting)}
       <div class="kpis">
         <div class="kpi">${FM.Season.gamesPlayed(c.id) ? `<div class="v">${U.ordinal(pos)}</div><div class="l" title="${esc(UI.cname(s.comps[c.comp]))}">${esc(UI.cshort(s.comps[c.comp], 20))} · ${U.pts(row.pts)}</div>` : `<div class="v">—</div><div class="l" title="${esc(UI.cname(s.comps[c.comp]))}">${esc(UI.cshort(s.comps[c.comp], 20))} · season starts soon</div>`}</div>
         <div class="kpi"><div class="v" style="color:${C.moodColor(c.boardConf)}">${Math.round(c.boardConf)}%</div><div class="l">Board</div></div>
@@ -128,7 +129,6 @@
       </div>
       ${cupPills(c)}
       <div class="card flat"><div class="row"><div class="h3 grow">Objectives</div>${C.form(row.form)}</div>${objs.map((o) => `<div class="row small" style="margin-top:8px"><span title="${o.ok ? 'Met' : 'Not met yet'}" aria-label="${o.ok ? 'Met' : 'Not met yet'}">${o.ok ? '✓' : '○'}</span><span class="grow">${esc(o.text)}</span><span class="dim">${esc(o.status)}</span></div>`).join('')}</div>
-      ${waiting && FM.Season.pendingText() && UI.sub.feed !== 'reply' ? `<button class="card flat" style="display:block;width:100%;text-align:left;border-color:var(--warn)" data-act="goReply"><span class="b">${esc(FM.Season.pendingText())}.</span> <span class="dim small">Tap to open them.</span></button>` : ''}
       <div class="sec"><div class="h3">The Feed</div><span class="dim small">${feedUnread(s) ? `${feedUnread(s)} unread · ` : ''}${U.plural(s.news.filter((n) => !n.quiet).length, 'story', 'stories')}</span>${s.news.some((n) => n.read && !UI.isOpenDecision(n)) ? `<button class="btn sm" style="margin-left:8px;flex:none" data-act="clearRead">Clear read</button>` : ''}</div>
       ${chips('feed', [
         ['club', 'My Club'],
@@ -141,15 +141,39 @@
       ${feed()}`;
   };
 
+  // "Needs attention": replies waiting and what Season.needs found, each row a tap to the place that fixes it
+  function needsCard(s, waiting) {
+    const list = FM.Season.needs();
+    if (waiting && UI.sub.feed !== 'reply' && FM.Season.pendingText())
+      list.unshift({ go: 'reply', text: FM.Season.pendingText() });
+    if (!list.length) return '';
+    return `<div class="card flat needs"><div class="h3">Needs attention</div>${list
+      .map(
+        (x) =>
+          `<button class="needrow tap" data-act="goNeed" data-go="${x.go}"><span class="grow">${esc(x.text)}</span><span class="dim" aria-hidden="true">›</span></button>`,
+      )
+      .join('')}</div>`;
+  }
+  UI.acts.goNeed = (d) => {
+    if (d.go === 'reply') {
+      UI.sub.feed = 'reply';
+      return UI.render();
+    }
+    if (d.go === 'tactics') {
+      UI._planB = false; // (the card speaks of the starting plan)
+      UI.sub.squad = 'tactics';
+    } else {
+      UI.sub.squad = 'list';
+      UI._sq.filter = d.go;
+    }
+    UI.go('squad');
+  };
+
   function cupPills(c) {
     const st = FM.Cups.status(c.id);
     if (!st.length) return '';
     return `<div class="chips noswipe" style="margin-top:-2px">${st.map((x) => `<button class="chip" data-act="goCups" style="${x.text === 'Winners' ? 'border-color:var(--gold);color:var(--gold)' : x.alive === false ? 'opacity:.55' : ''}">${x.c.type === 'continental' ? UI.ico('star') : ''} <span title="${esc(UI.cname(x.c))}">${esc(UI.cshort(x.c, 20))}</span> · ${esc(x.text)}</button>`).join('')}</div>`;
   }
-  UI.acts.goReply = () => {
-    UI.sub.feed = 'reply';
-    UI.render();
-  };
   UI.acts.goCups = () => {
     UI.sub.league = 'cups';
     UI.go('league');
@@ -4342,6 +4366,13 @@
             'Assists in a season',
             `${esc(w.seasonAssists.name)}, ${w.seasonAssists.n}`,
             `${nm(w.seasonAssists.club)} · ${w.seasonAssists.year}`,
+          )
+        : '') +
+      (w.fastest
+        ? row(
+            'Fastest goal',
+            `${esc(w.fastest.name)}, ${U.plural(w.fastest.secs, 'second')}`,
+            `${nm(w.fastest.club)} · ${w.fastest.year}`,
           )
         : '') +
       (caps

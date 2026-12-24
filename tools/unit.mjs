@@ -1451,6 +1451,32 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
   play(1, 0, [{ pid: 'old' }, { pid: 'kid' }]);
   eq(FM.S.records.world.oldest.age, 41, 'the oldest scorer is kept');
   eq(FM.S.records.world.youngest.age, 17, 'the youngest scorer is kept');
+  const addNews = FM.News.add,
+    told = [];
+  FM.News.add = (o) => told.push(o);
+  try {
+    const goalsBy = (pid, n) => Array.from({ length: n }, () => ({ pid }));
+    play(3, 0, goalsBy('kid', 3));
+    ok(!FM.S.players.kid.deed, 'a hat-trick in an ordinary game names nobody');
+    FM.Records.onMatch({ id: 'f', comp: 'L', h: 'a', a: 'b', final: true }, { hg: 3, ag: 0, goals: goalsBy('kid', 3) });
+    eq(FM.S.players.kid.deed, 'Mr Final', 'a hat-trick in a final does');
+    eq(FM.W.nickname(FM.S.players.kid), 'Mr Final', 'and it is his nickname');
+    play(5, 0, goalsBy('old', 5));
+    eq(FM.S.players.old.deed, 'Five-Star', 'so do five goals in a game');
+    eq(told.filter((o) => /is "(Mr Final|Five-Star)" now/.test(o.title)).length, 2, 'each new name makes the feed');
+  } finally {
+    FM.News.add = addNews;
+  }
+  play(1, 0, [
+    { pid: 'old', min: 30 },
+    { pid: 'kid', min: "1'", pen: true },
+  ]);
+  ok(!FM.S.records.world.fastest, 'neither a later goal nor a penalty is the fastest');
+  play(1, 0, [{ pid: 'kid', min: "1'" }]);
+  const quick = FM.S.records.world.fastest.secs;
+  ok(quick >= 8 && quick < 60, 'a first-minute goal is timed in seconds');
+  play(1, 0, [{ pid: 'kid', min: 1 }]);
+  eq(FM.S.records.world.fastest.secs, quick, 'the same goal gets the same time');
   FM.S.players.old.season = { goals: 31 };
   FM.Records.noteSeasonGoals();
   FM.S.players.kid.season = { goals: 25 };
@@ -1975,6 +2001,68 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
   }
   ok(got[0] && /your academy/.test(got[0].sub), 'first cap names an own graduate');
   ok(got[1] && !/your academy/.test(got[1].sub), 'first cap leaves others alone');
+}
+
+// ---- a cup table says nothing before a ball is kicked ----
+{
+  const g = { name: 'A', clubs: ['a', 'b'], fixtures: [[{ h: 'a', a: 'b' }]] };
+  const cup = { clubs: ['a', 'b'], format: 'groups', groups: [g] };
+  eq(FM.Regional.status(cup, 'b').text, 'League phase: not started', 'no place is shown before the first match');
+}
+
+// ---- home: what needs the manager's attention ----
+{
+  const S0 = FM.S,
+    keep = { employed: W.employed, userClub: W.userClub, squad: W.squad, pickXI: W.pickXI };
+  const Sea = FM.Season,
+    keepSea = { userFixture: Sea.userFixture, gamesPlayed: Sea.gamesPlayed };
+  const mk = (id, o) => ({ id, clubId: 'c1', pos: 'CM', ca: 60, fitness: 95, contract: 2030, ...o });
+  const hurt = mk('a', { inj: { weeks: 3 } }),
+    fit = mk('b', {}),
+    tired = mk('t', { fitness: 55 }),
+    gk = mk('g', { pos: 'GK' });
+  const club = { id: 'c1', comp: 'L' };
+  let played = 0;
+  try {
+    W.employed = () => true;
+    W.userClub = () => club;
+    W.squad = () => [hurt, fit, tired, gk];
+    W.pickXI = () => ({ xi: [fit, tired] });
+    Sea.userFixture = () => null;
+    Sea.gamesPlayed = () => played;
+    FM.S = {
+      year: 2026,
+      players: { a: hurt, b: fit, t: tired, g: gk },
+      comps: { L: { fixtures: new Array(10).fill([]) } },
+      user: { tactic: { lineup: null } },
+    };
+    eq(Sea.needs(), [], 'an auto-picked side with a fit keeper needs nothing');
+    FM.S.user.tactic.lineup = ['a', 't'];
+    eq(
+      Sea.needs().map((x) => x.kind),
+      ['lineup', 'tired'],
+      'a chosen starter who is hurt, and one short of fitness, are both named',
+    );
+    ok(/injured/.test(Sea.needs()[0].text), 'the reason is given');
+    FM.S.user.tactic.lineup = null;
+    gk.susp = 1;
+    fit.contract = 2026;
+    eq(
+      Sea.needs().map((x) => x.kind),
+      ['keeper'],
+      'no fit keeper is said, and contracts are left alone early on',
+    );
+    played = 5;
+    eq(
+      Sea.needs().map((x) => x.kind),
+      ['keeper', 'contracts'],
+      'from half way, expiring key contracts show',
+    );
+  } finally {
+    Object.assign(W, keep);
+    Object.assign(Sea, keepSea);
+    FM.S = S0;
+  }
 }
 
 console.log(

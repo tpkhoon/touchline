@@ -2214,6 +2214,18 @@ table.t tr.zone-down td:first-child {
 .toast {
   bottom: calc(var(--nav-h, 96px) + 12px);
 }
+.toast .tbtn {
+  min-height: 44px;
+  min-width: 44px;
+  margin: -8px -8px -8px 8px;
+  padding: 0 12px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+}
 /* (the bottom bar's real height, measured by js/ui-access.js, plus a margin: the last card is never behind the nav) */
 main {
   padding-bottom: calc(var(--nav-h, 96px) + 20px);
@@ -2835,4 +2847,23 @@ tr.tap {
   width: 100%;
   min-height: 44px;
   accent-color: var(--acc);
+}
+
+/* home: what needs you before playing on */
+.needs {
+  border-color: var(--warn);
+}
+.needrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  line-height: 1.4;
 }

@@ -1967,7 +1967,9 @@
                   : pos <= 24
                     ? 'In the knockout play-off'
                     : 'Out in the league phase'
-                : `League phase: ${U.ordinal(pos)}`,
+                : c.groups[0].fixtures.flat().some((f) => f.res)
+                  ? `League phase: ${U.ordinal(pos)}`
+                  : 'League phase: not started',
           alive: !koOut && (!!round || !done || pos <= 24),
         });
         continue;
@@ -1992,7 +1994,9 @@
                   ? `Group ${g.name}: through`
                   : mark === 'out'
                     ? 'Out in the groups'
-                    : `Group ${g.name}: ${U.ordinal(pos)}`,
+                    : g.fixtures.flat().some((f) => f.res)
+                      ? `Group ${g.name}: ${U.ordinal(pos)}`
+                      : `Group ${g.name}: not started`,
         alive: !koOut && mark !== 'out' && (inKO || !groupsDone || pos <= 2),
       });
     }

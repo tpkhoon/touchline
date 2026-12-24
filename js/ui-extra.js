@@ -200,15 +200,52 @@
       c = club(),
       yrs = Math.max(1, p.contract - S().year + 1),
       pay = U.roundMoney(p.wage * 52 * yrs * 0.5);
+    // what to put back if it was a slip of the finger (UI.acts.releaseUndo)
+    const sp = W.spell(p);
+    UI._released = {
+      id: p.id,
+      day: S().day,
+      year: S().year,
+      pay,
+      club: c.id,
+      team: p.team,
+      contract: p.contract,
+      listed: p.listed,
+      to: sp.to,
+      lineup: (S().user.tactic.lineup || []).slice(),
+    };
     c.balance -= pay;
-    W.spell(p).to = S().year;
+    sp.to = S().year;
     p.clubId = null;
     p.team = undefined; // a free agent is in no youth side
     p.contract = S().year;
     p.listed = false;
     if (S().user.tactic.lineup) S().user.tactic.lineup = S().user.tactic.lineup.map((x) => (x === p.id ? null : x));
     UI.closeAllSheets();
-    UI.toast(`${W.short(p)} released`);
+    UI.toast(`${W.short(p)} released`, 2600, { label: 'Undo', act: 'releaseUndo', id: p.id });
+    UI.save();
+    UI.render();
+  };
+
+  // Takes back a release made a moment ago: the player returns on his old contract and the settlement is paid back. Only while
+  // he is still nobody's and the day has not moved on.
+  UI.acts.releaseUndo = (d) => {
+    const r = UI._released,
+      p = r && P(d.id);
+    if (!r || r.id !== d.id || !p || p.clubId || r.day !== S().day || r.year !== S().year) {
+      UI.toast('Too late to undo that');
+      return;
+    }
+    const c = S().clubs[r.club];
+    c.balance += r.pay;
+    p.clubId = r.club;
+    p.team = r.team;
+    p.contract = r.contract;
+    p.listed = r.listed;
+    W.spell(p).to = r.to;
+    S().user.tactic.lineup = r.lineup;
+    UI._released = null;
+    UI.toast(`${W.short(p)} is back`);
     UI.save();
     UI.render();
   };

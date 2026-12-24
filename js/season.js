@@ -1450,6 +1450,75 @@
     const total = Object.values(c).reduce((t, n) => t + n, 0) + (Sea.detailDue() ? 1 : 0);
     return `${parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts.at(-1) : parts[0]} ${total > 1 ? 'need' : 'needs'} a reply`;
   };
+  // What a manager should look at before playing on, worst first: a chosen starter who cannot play, no fit goalkeeper,
+  // chosen starters short of fitness, and key contracts running out in the second half of the season. Each item says where
+  // to fix it: 'tactics', or a squad filter ('out', 'expiring'). Replies waiting are pendingText's job.
+  Sea.needs = function () {
+    const S = FM.S,
+      c = W.userClub(),
+      out = [];
+    if (!W.employed() || !c) return out;
+    const fx = Sea.userFixture(),
+      squad = W.squad(c.id),
+      T = S.user.tactic;
+    // (a lineup left to auto pick drops the unavailable and rests the tired itself: only the places you chose need you)
+    if (T.lineup && !(fx && fx.intl)) {
+      const comp = fx && fx.comp,
+        { xi } = W.pickXI(c.id, T, undefined, { comp }),
+        tired = [];
+      T.lineup.forEach((pid, i) => {
+        const p = pid && S.players[pid];
+        if (!p || p.clubId !== c.id) return;
+        if (xi[i] === p) {
+          if (p.fitness < 70) tired.push(p);
+          return;
+        }
+        const why = p.inj
+          ? `is injured (${U.plural(FM.Injury.weeksLeft(p), 'week')})`
+          : p.susp
+            ? 'is suspended'
+            : p.unreg
+              ? 'is not registered'
+              : comp && p.cupApps && p.cupApps[comp] && p.cupApps[comp] !== c.id
+                ? 'is cup-tied'
+                : !W.available(p)
+                  ? 'is away'
+                  : '';
+        if (why)
+          out.push({
+            kind: 'lineup',
+            go: 'tactics',
+            text: `${W.short(p)} ${why}${xi[i] ? `: ${W.short(xi[i])} would start` : ''}`,
+          });
+      });
+      if (tired.length)
+        out.push({
+          kind: 'tired',
+          go: 'tactics',
+          text: `Short of fitness in your XI: ${tired.map((p) => `${W.short(p)} (${Math.round(p.fitness)}%)`).join(', ')}`,
+        });
+    }
+    if (!squad.some((p) => p.pos === 'GK' && W.available(p) && !p.unreg))
+      out.unshift({ kind: 'keeper', go: 'out', text: 'You have no fit goalkeeper' });
+    const comp = S.comps[c.comp];
+    if (comp && comp.fixtures && Sea.gamesPlayed(c.id) >= comp.fixtures.length / 2) {
+      const leaving = squad
+        .filter((p) => !p.team && !p.retired)
+        .sort((a, b) => b.ca - a.ca)
+        .slice(0, 16)
+        .filter((p) => !p.loan && p.contract <= S.year);
+      if (leaving.length)
+        out.push({
+          kind: 'contracts',
+          go: 'expiring',
+          text: `Out of contract this season: ${leaving
+            .slice(0, 3)
+            .map((p) => W.short(p))
+            .join(', ')}${leaving.length > 3 ? ` and ${leaving.length - 3} more` : ''}`,
+        });
+    }
+    return out;
+  };
   // Sim without stopping: the staff answer what would have stopped the sim. Offers for players are accepted when they meet his value and
   // he is not one of the best fourteen (and the squad stays at 21 or more), loan offers only for players outside the best fourteen;
   // press questions get the answer that helps the board and the dressing room most; a player who wants a meeting is told he is part
@@ -2475,11 +2544,15 @@
     const userCompId = club && club.comp,
       objs = club ? Sea.objectives(club) : [];
     const qualified = {};
+    const inLeague = {}; // (gathered once: a filter of every player for every league is slow in a big world)
+    for (const p of Object.values(S.players)) {
+      if (p.retired || !p.clubId) continue;
+      const id = S.clubs[p.clubId].comp;
+      (inLeague[id] = inLeague[id] || []).push(p);
+    }
     for (const comp of W.leagues()) {
       const t = W.sortedTable(comp);
-      const players = Object.values(S.players).filter(
-        (p) => !p.retired && p.clubId && S.clubs[p.clubId].comp === comp.id,
-      );
+      const players = inLeague[comp.id] || [];
       const top = players.slice().sort((a, b) => b.season.goals - a.season.goals)[0];
       const poty = players
         .filter((p) => p.season.apps >= 12)
@@ -3340,7 +3413,10 @@
       W.rosterVer++;
     }
     Sea.ensureUserSquad(11, 18);
-    // squads replenish (AI)
+    // squads replenish (AI). The unattached are gathered once, by position, in the order of the players: a search of every
+    // player in the world for each empty place was most of the time the season change took
+    const spare = {};
+    for (const p of Object.values(S.players)) if (!p.clubId && !p.retired) (spare[p.pos] = spare[p.pos] || []).push(p);
     Object.values(S.clubs).forEach((c) => {
       if (W.isUser(c.id) || W.army(c)) return;
       const sq = W.squad(c.id);
@@ -3350,9 +3426,8 @@
         const counts = {};
         sq.forEach((p) => (counts[p.pos] = (counts[p.pos] || 0) + 1));
         const pos = Object.keys(want).find((k) => (counts[k] || 0) < want[k]) || U.pick(D.POS);
-        const fa = Object.values(S.players).find(
-          (p) => !p.clubId && !p.retired && p.pos === pos && p.ca >= W.levelFor(c.rep) - 12 && FM.Reg.policy(c, p).ok,
-        );
+        const floor = W.levelFor(c.rep) - 12,
+          fa = (spare[pos] || []).find((p) => !p.clubId && p.ca >= floor && FM.Reg.policy(c, p).ok);
         if (fa) {
           W.startSpell(fa, c.id);
           fa.contract = S.year + 2;
@@ -3415,6 +3490,7 @@
     S.seasonLog = { upsets: [], transfers: [], net: {}, spend: {} };
     S.user.preseason = {};
     S.user.previewSeen = false;
+    S.user.aims = null; // the first aims belong to the first season only
     S.user.tactic.fam = Math.round((S.user.tactic.fam ?? 60) * 0.75); // new faces, rusty over the summer
     if (S.user.tactic2) S.user.tactic2.fam = Math.round((S.user.tactic2.fam ?? 40) * 0.75);
     Object.values(S.clubs).forEach((c) => c.conf && (c.conf = Math.round(c.conf * 50) / 100)); // a fresh start

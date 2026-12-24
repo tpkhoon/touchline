@@ -337,6 +337,8 @@
     const g = c.groups && c.groups[0];
     if (c.final) return { text: mine(c.final) ? 'In the final' : 'Out', alive: mine(c.final) };
     if (!g) return { text: 'Final to come', alive: true };
+    // (before a ball is kicked the table is only the order of the draw: no place to show yet)
+    if (!g.fixtures.flat().some((f) => f.res)) return { text: 'League phase: not started', alive: true };
     const pos = FM.Cups.groupTable(g).findIndex((r) => r.id === clubId) + 1;
     return { text: `League phase: ${U.ordinal(pos)}`, alive: true };
   };

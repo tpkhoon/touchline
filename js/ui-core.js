@@ -542,11 +542,21 @@
     const last = all[all.length - 1];
     if (last) last.querySelector('.sh-body').innerHTML = html;
   };
-  UI.toast = function (msg, ms = 2600) {
+  // A short message at the bottom. action ({ label, act, id }): a button on it, for an undo that lasts a few seconds longer.
+  UI.toast = function (msg, ms = 2600, action) {
     document.querySelectorAll('.toast').forEach((t) => t.remove());
     const t = document.createElement('div');
     t.className = 'toast';
     t.textContent = msg;
+    if (action) {
+      const b = document.createElement('button');
+      b.className = 'tbtn';
+      b.textContent = action.label;
+      b.dataset.act = action.act;
+      if (action.id) b.dataset.id = action.id;
+      t.appendChild(b);
+      ms = Math.max(ms, 7000);
+    }
     $('#app').appendChild(t);
     setTimeout(() => t.remove(), ms);
   };
@@ -942,7 +952,7 @@
   // Out of work, only actions that make sense without a club run (anything club-bound — offers, talks, tactics,
   // old feed decisions — would reach for a club that isn't there). A whitelist fails safe: a toast, never a crash.
   const OUT_OF_WORK_OK =
-    /^(tab|sub|openSettings|liveEdit|liveEditPlayer|liveEditClub|liveBulk|live[A-Z]\w*|edOpenLive|ed[A-Z]\w*|wvFold|lrank[A-Z]\w*|slot|formation|tac|invfb|autoXI|fixXI|role|pickSlot|coverToggle|lnkComp|spotsFold|spotsRegion|totwComp|totwRound|awardsComp|chartsKind|fxSet|closeSheet|player|clubView|takeJob|iv[A-Z]\w*|takeJobGo|advance|skipToMatch|skipToMatchGo|simDaysAsk|simDays|simAuto|simDaysGo|simUntil|simPick|simType|simGo|simStop|expandSet|expandMode|bulkUndo|expandReroll|reviewFollow|expandEdit|expandSave|expandReset|preview|kickoff|instant|talkPick|warmPick|follow|leagueGo|post[A-Z]\w*|m[A-Z]\w*|theme|setFlag|ngSim|ngSimPreset|textSize|tut[A-Z]w*|errLogw*|setMatchView|speedDef|saveNow|exportSave|importSave|dev[A-Z]\w*|reportProblem|sendReport|shareReport|sendFeedback|sendFeedbackGo|importTo|toTitle|continue|newCareer|ng(LiveEdit|Slot|Back|Next|Club|Random|Rule|Start|Unemployed|Avatar|AvatarBg|Want|Diff|View|Suggest|DbPick|DbClear)|matchReport|share|clearRead|roundupAll|currency|statsComp|charts[A-Z]\w*|cupsView|cupsFold|foldAll|wvFoldAll|digestTable|goCups|goNation|nation|natTab|nt[A-Z]\w*|course|installApp|sqSort|sqStat|sqAlt|sqFilter|shortlist|sf[A-Z]\w*|rf[A-Z]\w*|compare|restoreReport|dismissReport|dismissWeak)$/;
+    /^(tab|sub|openSettings|liveEdit|liveEditPlayer|liveEditClub|liveBulk|live[A-Z]\w*|edOpenLive|ed[A-Z]\w*|wvFold|lrank[A-Z]\w*|slot|formation|tac|invfb|autoXI|fixXI|role|pickSlot|coverToggle|lnkComp|spotsFold|spotsRegion|totwComp|totwRound|awardsComp|chartsKind|fxSet|closeSheet|player|clubView|takeJob|iv[A-Z]\w*|takeJobGo|advance|skipToMatch|skipToMatchGo|simDaysAsk|simDays|simAuto|simDaysGo|simUntil|simPick|simType|simGo|simStop|expandSet|expandMode|bulkUndo|expandReroll|reviewFollow|expandEdit|expandSave|expandReset|preview|kickoff|instant|talkPick|warmPick|follow|leagueGo|post[A-Z]\w*|m[A-Z]\w*|theme|setFlag|ngSim|ngSimPreset|textSize|tut[A-Z]w*|errLogw*|setMatchView|speedDef|saveNow|exportSave|importSave|dev[A-Z]\w*|reportProblem|sendReport|shareReport|sendFeedback|sendFeedbackGo|importTo|toTitle|continue|newCareer|ng(LiveEdit|Slot|Back|Next|Club|Random|Rule|Start|Unemployed|Avatar|AvatarBg|Want|Diff|View|Suggest|DbPick|DbClear)|matchReport|share|clearRead|roundupAll|currency|statsComp|charts[A-Z]\w*|cupsView|cupsFold|foldAll|wvFoldAll|digestTable|goCups|goNeed|goNation|nation|natTab|nt[A-Z]\w*|course|installApp|sqSort|sqStat|sqAlt|sqFilter|shortlist|sf[A-Z]\w*|rf[A-Z]\w*|compare|restoreReport|dismissReport|dismissWeak)$/;
   // A club badge anywhere opens that club's overview, except where choosing the club is the point of the button,
   // and not during a match
   const CREST_KEEP = /^(ngClub|ngRandom|clubView|clubGoMine|takeJob)$/;
@@ -1877,6 +1887,8 @@
           ${foot('<button class="btn sm" data-act="ngView" data-v="ask" aria-label="Questions">?</button>')}`;
       }
     } else {
+      // (a first career is offered the short way first: straight past the pre-season to a match to play)
+      const first = FM.Save.SLOTS.every((n) => !UI.slotMeta(n));
       // Your world: what's in it and the rules it plays by (each competition's real ones; not chosen here)
       body = `<div class="h1" style="margin-top:4vh">Your world</div><div class="tag">Real league structures and rules, simplified where the game needs it.</div>
         ${(() => {
@@ -1890,7 +1902,12 @@
         ${UI.simSetup()}
         <details style="margin-top:16px"><summary class="tiny" style="color:#6f7f96;cursor:pointer">What is in the world</summary><div class="tiny" style="color:#6f7f96;margin-top:8px;line-height:1.5">${U.plural(D.facts().clubs, 'club')} in ${U.plural(D.facts().leagues, 'league')} across ${U.plural(D.facts().nations, 'nation')}, in three simulation tiers. Full: ${tierList('full')} — every match in the engine. Light: ${tierList('light')} — every fixture played by a fast statistical model (your own league, and the leagues just above and below it, always play in the full engine). Minimal: ${tierList('minimal')} — scores only, squads for scouting. ${D.facts().continentalCups} continental cups, feed a World Club Championship, and ${D.facts().domesticCups} domestic cups run alongside them. National teams play qualifiers and friendlies in two double-header breaks, with the World Championship every four years and continental championships in between.</div></details>
         ${NG.club === 'none' ? `<div class="small" style="color:#c8ff3d;margin-top:14px;line-height:1.5">You start out of work, with a modest reputation. Clubs in your range will make offers over the first weeks — the struggling ones first.${noClubWorldNote()}</div>` : ''}
-        <div class="actions ng-foot"><button class="btn sm" data-act="ngBack" aria-label="Back">←</button><button class="btn sm pri grow" data-act="ngStart">${NG.club === 'none' ? 'Start career — no club yet' : 'Start career'}</button></div>`;
+        ${NG.club === 'none' ? '' : '<div class="tiny" style="color:#9fb0c5;margin-top:14px;line-height:1.5">“To first match” skips the pre-season. Offers and questions from those days wait in your feed.</div>'}
+        <div class="actions ng-foot"><button class="btn sm" data-act="ngBack" aria-label="Back">←</button>${
+          NG.club === 'none'
+            ? '<button class="btn sm pri grow" data-act="ngStart">Start career — no club yet</button>'
+            : `<button class="btn sm grow ${first ? '' : 'pri'}" data-act="ngStart">Start career</button><button class="btn sm grow ${first ? 'pri' : ''}" data-act="ngStart" data-quick="1">To first match</button>`
+        }</div>`;
     }
     app.innerHTML = `<div class="title">${body}</div>`;
     const simBox = $('#ng-sim');
@@ -2164,7 +2181,8 @@
     if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     UI.toast('Fate has chosen…');
   };
-  UI.acts.ngStart = () => {
+  UI.acts.ngStart = (d) => {
+    const quick = !!(d && d.quick);
     $('#app').innerHTML =
       `<div class="title"><div class="logo" style="font-size:40px">Building<br>your world<span>…</span></div><div class="tag">Generating clubs, players, personalities and scouting networks. This takes a little while on a phone.</div><div class="buildbar" aria-hidden="true"><i></i></div><div class="small" id="ng-step" role="status" aria-live="polite" style="color:#e6edf6;margin-top:14px">Starting…</div><div class="tiny" style="color:#9fb0c5;margin-top:18px;line-height:1.6;max-width:300px"><b style="color:#e6edf6">While you wait</b><br>${U.pick(['Continue plays forward until something needs you: nothing slips past.', 'Stars are measured against your own league: three and a half is a typical starter there.', 'Young players grow with minutes; a talented teenager on the bench stalls.', 'Every signing needs a registration place under your league rules.', 'A tired side concedes late goals: rotate before a run of games.'])}</div></div>`;
     // (the step shown under the bar: named before it starts and the screen given a frame to paint it, so a long step is not a frozen page)
@@ -2250,6 +2268,8 @@
       UI.tab = 'home';
       UI._newCareer = true; // (the first-time tutorial follows a new career)
       UI.mount();
+      // (the home screen's skip, gone on with until there is a match: an offer or a question of the first days waits in the feed)
+      for (let i = 0; quick && i < 10 && !FM.Season.userFixture() && W.employed(); i++) await UI.acts.skipToMatchGo();
     }, 60);
   };
 })();

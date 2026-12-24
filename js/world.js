@@ -55,6 +55,7 @@
     if (cr && cr.goals >= 200 && ['ST', 'W', 'AM'].includes(p.pos)) return 'The Machine';
     if (cr && cr.spells && cr.spells.length === 1 && cr.apps >= 300) return 'Mr Loyal';
     if (cr && cr.apps >= 600) return 'Mr Reliable';
+    if (p.deed) return p.deed; // (from one big game: Records.onMatch)
     if (!(p.ca >= 79 || (p.ca >= 75 && W.age(p) >= 29))) return '';
     const list = W.NICKNAMES[p.pos];
     return list ? list[U.hash(String(p.id)) % list.length] : '';

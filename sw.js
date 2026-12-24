@@ -5,7 +5,7 @@
 // In a build (tools/build.mjs sets HASHED) the scripts, styles, fonts and icons are cache-first: the cache is named for the build, so what
 // it holds is what that build's page asks for, and a repeat visit does not wait on the network. Only the page itself, the manifest and
 // the small world summary (what tells a new build from an old one) stay network-first.
-const CACHE = 'touchline-v133';
+const CACHE = 'touchline-v134';
 const HASHED = false;
 const FILES = [
   './',
