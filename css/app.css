@@ -2894,3 +2894,21 @@ tr.tap {
 .termbubble {
   z-index: 200;
 }
+
+.findbox {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+}
+.findrow {
+  min-height: 48px;
+  gap: 10px;
+  align-items: center;
+}
+.findrow + .findrow {
+  border-top: 1px solid var(--line);
+}

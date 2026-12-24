@@ -2925,7 +2925,7 @@
     const row = (act, attr, name, hint) =>
       `<div class="card tap" style="margin:8px 0;padding:14px;min-height:44px" data-act="${act}" ${attr}><div class="b">${name}</div><div class="small dim" style="margin-top:2px">${hint}</div></div>`;
     const club = FM.W.userClub();
-    return `<div class="h2" style="margin-bottom:6px">More</div>${
+    return `<div class="h2" style="margin-bottom:6px">More</div>${row('find', '', 'Search', 'Find any player, club, nation, competition or manager by name')}${
       club ? row('tab', 'data-tab="scout"', 'Scout', 'Your scouts, shortlist and the search for players') : ''
     }${row('tab', 'data-tab="intl"', 'Nations', 'National teams, rankings, tournaments and national team jobs')}${row(
       'tab',

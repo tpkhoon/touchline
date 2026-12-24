@@ -1181,6 +1181,7 @@ Step 1 is done: the game installs to the home screen and plays offline (web app 
 - A press question about the nickname the fans have for one of your players ("Does he live up to it?").
 - A thriving AI club can move to a new ground instead of expanding (a new name and opening year, about 40% more seats, the old name kept and the move entered in the ground's history).
 - When your own player is his league's Young Player of the Season, your feed says so.
+- [x] Search under More: type part of a name to find any player, club, national team, competition or manager, grouped by kind, with yours and the bigger clubs first (never ordered by hidden ability); accents and letters like ø are folded (S)
 - Defenders score about 11% of goals in the full engine (it was 19%; real top flights 10–14%): centre-backs and full-backs get a smaller share of open-play and corner chances, and a defender takes penalties and free kicks only if he is clearly the best at them. Draws, cards and penalties are back in range in the calibration run.
 - A calm first feed: in a new career's first six weeks the world's news (other clubs and leagues, the transfer round-up) arrives already read, so a new manager sees only their own club's stories as unread.
 - A clear first aim on the home screen of a new career: win your opening match, then sign one player while the window is open, each finished with a small "Got it" card.
