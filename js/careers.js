@@ -399,6 +399,49 @@
         body: [...ok.map((p) => line(p) + ': settled'), ...flop.map((p) => line(p) + ': struggled')].join('\n'),
       });
   };
+  // Why a young player is coming on as he is: the things Sea.develop weighs that a manager can see, said in words. Returns
+  // { title, good: [], bad: [] }, or null for a player over twenty-four or with no room left (nothing
+  // hidden, such as a career arc, is told).
+  Sea.growthReasons = function (p) {
+    if (p.retired || !p.clubId || W.age(p) > 24 || p.pa - p.ca < 1 || Sea.growthCurve(p) <= 0) return null;
+    const club = FM.S.clubs[p.clubId];
+    if (!club) return null;
+    const good = [],
+      bad = [],
+      a = W.age(p);
+    const games = Sea.gamesPlayed(club.id),
+      apps = p.season.apps;
+    if (p.team) {
+      // a youth-side player plays his games there: no first-team appearances is not "rarely plays"
+      if ((p.season.yapps || 0) >= 5) good.push('Getting games in the youth side');
+    } else if (games >= 5) {
+      if (apps >= games * 0.6) good.push('Playing regularly');
+      else if (apps < games * 0.25) bad.push('Rarely plays: more starts or a loan would help');
+    }
+    const k = Sea.challengeK(p);
+    if (k >= 1.08) good.push('The level he plays at stretches him');
+    else if (k <= 0.92) bad.push('The level he plays at is wrong for him');
+    const cap = Sea.devCap(club);
+    if (p.ca >= cap) bad.push('Has outgrown the training ground');
+    else if (p.ca >= cap - 5) bad.push('Close to the most the training ground can give');
+    const t = FM.Training.devK(p);
+    if (t >= 1.05) good.push('His training plan is pushing him on');
+    else if (t <= 0.95) bad.push('Light training is slowing him');
+    const m = Sea.mentorOf(p);
+    if (m) (Sea.mentorQuality(m, p) >= 0 ? good : bad).push(`Mentored by ${W.short(m)}`);
+    else if (a <= 21 && W.squad(club.id).some((q) => q !== p && W.hasTrait(q, 'Mentor')))
+      good.push('Learning from an experienced mentor in the squad');
+    if (p.hid.prof >= 15 || W.hasTrait(p, 'Model Professional')) good.push('Trains like a model professional');
+    else if (p.hid.prof <= 6 || W.hasTrait(p, 'Low Work Ethic')) bad.push('Does not work hard enough in training');
+    if (p.inj && (p.inj.out || 0) >= 8) bad.push('A long injury is costing him time');
+    const title =
+      good.length > bad.length
+        ? 'Coming on well'
+        : bad.length > good.length
+          ? 'Being held back'
+          : 'Developing steadily';
+    return { title, good, bad };
+  };
   Sea.develop = function (p, frac) {
     const S = FM.S;
     const club = p.clubId && S.clubs[p.clubId];
@@ -496,6 +539,7 @@
     if (p.alt && !Object.keys(p.alt).length) delete p.alt;
     if (!(W.FLANK.includes(was) && W.FLANK.includes(best))) delete p.side; // off the flank or onto it: his side is worked out afresh
     p.pos = best;
+    Sea.logPosition(p, { from: was, to: best });
     W.refresh(p);
     if (W.ownPlayer(p))
       FM.News.add({

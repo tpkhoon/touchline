@@ -112,11 +112,19 @@
       <div class="row btnrow" style="gap:6px;margin-top:12px;flex-wrap:wrap"><button class="btn sm grow" data-act="scoutPlayer" data-id="${p.id}">Scout</button><button class="btn sm grow" data-act="shortlist" data-id="${p.id}">${s.user.shortlist.includes(p.id) ? '★ Listed' : '☆ Shortlist'}</button><button class="btn sm grow" data-act="compare" data-id="${p.id}" style="flex:1 1 auto;padding:11px 10px;white-space:nowrap">Compare</button>${UI.trialButton(p)}${p.loan ? '' : holdLine(p) ? `<button class="btn sm grow" disabled style="opacity:.6">Make offer</button>` : `<button class="btn sm pri grow" data-act="offer" data-id="${p.id}">${isFree ? 'Offer contract' : 'Make offer'}</button>`}</div>${holdLine(p) ? `<div class="warnline" style="margin-top:8px">${esc(holdLine(p))}</div>` : ''}</div>`;
   };
 
+  // what is helping and holding back a young player of yours
+  UI.growthNote = (p) => {
+    const r = FM.Season.growthReasons(p);
+    if (!r || !(r.good.length + r.bad.length)) return '';
+    const line = (t, icon, tone) =>
+      `<div class="phrase"><span style="color:var(--${tone})">${icon}</span><span>${esc(t)}</span></div>`;
+    return `<div class="card flat" style="margin-bottom:12px"><div class="h3">${esc(r.title)}</div>${r.good.map((t) => line(t, '✓', 'good')).join('')}${r.bad.map((t) => line(t, UI.ico('alert'), 'warn')).join('')}</div>`;
+  };
   UI.ownActions = function (p) {
-    if (p.loan && W.isUser(p.loan.from)) return UI.loanLine(p); // (yours, out on loan: his club, his games, bringing him back)
+    if (p.loan && W.isUser(p.loan.from)) return UI.growthNote(p) + UI.loanLine(p); // (yours, out on loan: his club, his games, bringing him back)
     if (p.loan)
       return `<div class="warnline">On loan from ${esc(CL(p.loan.from).name)} until the end of the season. You pay ${Math.round(p.loan.share * 100)}% of his wages.</div>`;
-    return `<div class="row pbtns" style="gap:6px;margin-bottom:12px;flex-wrap:wrap"><button class="btn sm grow" data-act="listPlayer" data-id="${p.id}">${p.listed ? 'Unlist' : 'Transfer list'}</button>${p.listed ? `<button class="btn sm grow pri" data-act="offerClubs" data-id="${p.id}">Offer to clubs</button>` : ''}<button class="btn sm grow" data-act="renew" data-id="${p.id}">Renew</button><button class="btn sm grow" data-act="pMore" data-id="${p.id}">More ▾</button></div>`;
+    return `${UI.growthNote(p)}<div class="row pbtns" style="gap:6px;margin-bottom:12px;flex-wrap:wrap"><button class="btn sm grow" data-act="listPlayer" data-id="${p.id}">${p.listed ? 'Unlist' : 'Transfer list'}</button>${p.listed ? `<button class="btn sm grow pri" data-act="offerClubs" data-id="${p.id}">Offer to clubs</button>` : ''}<button class="btn sm grow" data-act="renew" data-id="${p.id}">Renew</button><button class="btn sm grow" data-act="pMore" data-id="${p.id}">More ▾</button></div>`;
   };
 
   // a nation's youth rating with its last move (▲ or ▼)

@@ -2053,11 +2053,17 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
       'no fit keeper is said, and contracts are left alone early on',
     );
     played = 5;
+    const open = FM.Market.preOpen;
+    FM.Market.preOpen = () => false;
     eq(
       Sea.needs().map((x) => x.kind),
       ['keeper', 'contracts'],
       'from half way, expiring key contracts show',
     );
+    ok(/from matchday 12/.test(Sea.needs()[1].text), 'the warning says when rivals may talk to him');
+    FM.Market.preOpen = () => true;
+    ok(/pre-contract now/.test(Sea.needs()[1].text), 'and says when they already may');
+    FM.Market.preOpen = open;
   } finally {
     Object.assign(W, keep);
     Object.assign(Sea, keepSea);
@@ -2154,6 +2160,61 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
     FM.Reg.isForeign = keep.foreign;
     FM.Reg.homegrown = keep.home;
     FM.Reg.requirements = reqs;
+  }
+}
+
+// ---- the development note names what helps and what holds back
+{
+  const Sea = FM.Season;
+  const keys = ['growthCurve', 'gamesPlayed', 'challengeK', 'devCap', 'mentorOf'];
+  const keep = Object.fromEntries(keys.map((k) => [k, Sea[k]]));
+  const was = { S: FM.S, age: FM.W.age, trait: FM.W.hasTrait, squad: FM.W.squad, devK: FM.Training.devK };
+  try {
+    FM.S = { clubs: { c1: { id: 'c1' } } };
+    Object.assign(FM.W, { age: () => 20, hasTrait: () => false, squad: () => [] });
+    FM.Training.devK = () => 1;
+    Object.assign(Sea, {
+      growthCurve: () => 1,
+      gamesPlayed: () => 10,
+      challengeK: () => 1,
+      devCap: () => 90,
+      mentorOf: () => null,
+    });
+    const p = { clubId: 'c1', ca: 60, pa: 80, season: { apps: 1 }, hid: { prof: 17 } };
+    const r = Sea.growthReasons(p);
+    eq(r.bad, ['Rarely plays: more starts or a loan would help'], 'few games are named');
+    eq(r.good, ['Trains like a model professional'], 'so is a good attitude');
+    eq(r.title, 'Developing steadily', 'one each way');
+    const kid = Sea.growthReasons({ ...p, team: 'u18', season: { apps: 0, yapps: 8 } });
+    eq(kid.bad, [], 'a youth-side player is not told he rarely plays');
+    ok(kid.good.includes('Getting games in the youth side'), 'his youth games are named');
+    Sea.growthCurve = () => -1;
+    eq(Sea.growthReasons(p), null, 'no note past the growing years');
+  } finally {
+    Object.assign(Sea, keep);
+    Object.assign(FM.W, { age: was.age, hasTrait: was.trait, squad: was.squad });
+    FM.Training.devK = was.devK;
+    FM.S = was.S;
+  }
+}
+
+// ---- a position learned by playing there is recorded once
+{
+  const was = { S: FM.S, fit: FM.W.fitAt, user: FM.W.isUser, rate: FM.Season.learnRate };
+  try {
+    FM.S = { year: 2030 };
+    FM.W.isUser = () => false;
+    FM.Season.learnRate = () => 1;
+    const p = { id: 'p', pos: 'ST' };
+    FM.W.fitAt = (q) => (q.alt && q.alt.AM) || 0.845;
+    const m = { sides: [{ club: {}, xi: [p], slots: [{ t: 'AM' }], sentOff: {} }] };
+    FM.Season.learnPositions(m);
+    FM.Season.learnPositions(m);
+    eq(p.posLog, [{ y: 2030, learned: 'AM' }], 'one entry, the season he got there');
+  } finally {
+    FM.S = was.S;
+    Object.assign(FM.W, { fitAt: was.fit, isUser: was.user });
+    FM.Season.learnRate = was.rate;
   }
 }
 

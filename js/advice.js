@@ -178,7 +178,7 @@
           'contract:' + p.id,
           5,
           'note',
-          `${W.short(p)}'s contract runs out this season. Renew him or he could leave for nothing.`,
+          `${W.short(p)}'s contract runs out this season. Renew him or he could leave for nothing. ${FM.Market.preWhen()}`,
           p.id,
           { label: 'Renew', act: 'renew', id: p.id },
         ),

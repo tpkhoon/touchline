@@ -144,8 +144,9 @@
   // "Needs attention": replies waiting and what Season.needs found, each row a tap to the place that fixes it
   function needsCard(s, waiting) {
     const list = FM.Season.needs();
-    if (waiting && UI.sub.feed !== 'reply' && FM.Season.pendingText())
-      list.unshift({ go: 'reply', text: FM.Season.pendingText() });
+    const reply = waiting && UI.sub.feed !== 'reply' ? FM.Season.pendingText() : '';
+    // (the same words run on after "Stopped after 3 days:", so the capital is given here, where they open the line)
+    if (reply) list.unshift({ go: 'reply', text: reply[0].toUpperCase() + reply.slice(1) });
     if (!list.length) return '';
     return `<div class="card flat needs"><div class="h3">Needs attention</div>${list
       .map(
@@ -2102,6 +2103,17 @@
         p.career.goals,
         fullRows.reduce((t, h) => t + h.g, 0),
       );
+    const posName = (k) => (D.POS_NAME[k] || k).toLowerCase();
+    const posCard = p.posLog
+      ? `<div class="card"><div class="h3">Positions</div>${p.posLog
+          .slice()
+          .reverse()
+          .map(
+            (e) =>
+              `<div class="row small" style="padding:6px 0;border-top:1px solid var(--line)"><span class="grow">${e.to ? `Moved from ${posName(e.from)} to ${posName(e.to)}` : `Became comfortable at ${posName(e.learned)}`}</span><span class="dim">${e.y}</span></div>`,
+          )
+          .join('')}</div>`
+      : '';
     const secCareer = `${UI.seasonsCard(p, history)}
       ${UI.careerCard(p, history)}
       <div class="card"><div class="h3">Career</div><div class="row small" style="margin:8px 0"><span class="grow muted">Total</span><b>${U.plural(careerApps, 'game')} · ${p.pos === 'GK' ? gkSheets(p) : `${U.plural(careerGoals, 'goal')}`}</b></div>
@@ -2110,13 +2122,14 @@
           .reverse()
           .map(
             (sp) =>
-              `<div class="row small" style="padding:6px 0;border-top:1px solid var(--line)">${CL(sp.c) ? C.crest(CL(sp.c), 18) : ''}<span class="grow ${CL(sp.c) ? 'tap' : ''}" ${CL(sp.c) ? `data-act="clubView" data-id="${sp.c}"` : ''}>${esc(CL(sp.c) ? CL(sp.c).name : '—')}</span><span class="dim">${sp.loan ? 'Loan · ' : sp.fee != null ? `${sp.fee ? U.money(sp.fee) : 'Free'} · ` : sp.first ? '' : 'Fee undisclosed · '}${sp.to ? seasonSpan(sp.from, sp.to) : `${seasonSpan(sp.from, null)}–now`}</span><b style="margin-left:8px">${sp.apps}/${sp.goals}</b></div>`,
+              `<div class="row small" style="padding:6px 0;border-top:1px solid var(--line)">${CL(sp.c) ? C.crest(CL(sp.c), 18) : ''}<div class="grow ${CL(sp.c) ? 'tap' : ''}" ${CL(sp.c) ? `data-act="clubView" data-id="${sp.c}"` : ''}><div>${esc(CL(sp.c) ? CL(sp.c).name : '—')}</div><div class="tiny dim">${sp.loan ? 'Loan · ' : sp.fee != null ? `${sp.fee ? U.money(sp.fee) : 'Free'} · ` : sp.first ? '' : 'Fee undisclosed · '}${sp.to ? seasonSpan(sp.from, sp.to) : `${seasonSpan(sp.from, null)}–now`}</div></div><b style="margin-left:8px">${sp.apps}/${sp.goals}</b></div>`,
           )
           .join('')}
         <div class="row small" style="margin-top:8px"><span class="grow muted">International</span><b>${p.intl && p.intl.caps ? natLink(`${C.flag(playsFor)} ${p.intl.caps} cap${p.intl.caps === 1 ? '' : 's'} · ${p.pos === 'GK' ? `${p.intl.cs ?? '—'} clean sheets` : `${p.intl.goals} goal${p.intl.goals === 1 ? '' : 's'}`}`) : `<span class="dim" style="font-weight:600">Uncapped${p.nat2 ? ' · free to choose' : ''}</span>`}</b></div>
         ${p.honours && p.honours.length ? `<div class="row small" style="margin-top:8px"><span class="grow muted">Honours</span><b>${honoursLine(p)}</b></div>` : ''}
         ${trainedRows(p)}
         <div class="row small" style="margin-top:8px"><span class="grow muted">Contract</span><b>until ${p.contract}</b></div></div>
+      ${posCard}
       ${UI.natCard(p)}`;
     const secDetails = `${own ? moodCard() : ''}
       ${naturalCard(p)}

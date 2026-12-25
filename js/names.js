@@ -1199,22 +1199,22 @@
       ' ',
     );
   const GULF_LN = {
-    KSA: 'Al-Otaibi Al-Qahtani Al-Dosari Al-Ghamdi Al-Harbi Al-Shehri Al-Zahrani Al-Mutairi Al-Anazi Al-Subaie Al-Shammari Al-Juhani Al-Salem Al-Rashid Al-Bishi Al-Malki Al-Shahrani Al-Hamdan Al-Faraj Al-Abed Al-Dawsari Al-Hawsawi Al-Ruwaili Al-Khaibari Al-Muwallad Al-Burayk Al-Yami'.split(
+    KSA: 'Al-Otaibi Al-Qahtani Al-Dosari Al-Ghamdi Al-Harbi Al-Shehri Al-Zahrani Al-Mutairi Al-Anazi Al-Subaie Al-Shammari Al-Juhani Al-Salem Al-Rashid Al-Bishi Al-Malki Al-Shahrani Al-Hamdan Al-Faraj Al-Abed Al-Dawsari Al-Hawsawi Al-Ruwaili Al-Khaibari Al-Muwallad Al-Burayk Al-Yami Al-Shamrani Al-Amri Al-Sulami Al-Hassan Al-Aqidi Al-Owais Al-Kassar Al-Najei Al-Breik Al-Tambakti Al-Lajami Al-Boleahi Al-Sahafi Al-Ghannam Al-Nemer Al-Asmari Al-Thubaiti Al-Jadani Al-Buraikan'.split(
       ' ',
     ),
-    UAE: 'Al-Mazrouei Al-Nuaimi Al-Shamsi Al-Ketbi Al-Mansoori Al-Kaabi Al-Dhaheri Al-Marri Al-Hammadi Al-Suwaidi Al-Zaabi Al-Ali Al-Blooshi Al-Hosani Al-Ahbabi Al-Muhairi Al-Falasi Al-Qubaisi Al-Rumaithi'.split(
+    UAE: 'Al-Mazrouei Al-Nuaimi Al-Shamsi Al-Ketbi Al-Mansoori Al-Kaabi Al-Dhaheri Al-Marri Al-Hammadi Al-Suwaidi Al-Zaabi Al-Ali Al-Blooshi Al-Hosani Al-Ahbabi Al-Muhairi Al-Falasi Al-Qubaisi Al-Rumaithi Al-Mheiri Al-Shehhi Al-Naqbi Al-Zarouni Al-Balushi Al-Dhanhani Al-Yammahi Al-Menhali Al-Ameri Al-Khoori Al-Attas Al-Marzooqi Al-Tunaiji Al-Mutawa Al-Darmaki Al-Kitbi Al-Mazmi Al-Ghafli Al-Hashmi Al-Junaibi Al-Afari'.split(
       ' ',
     ),
-    KUW: 'Al-Mutairi Al-Azmi Al-Enezi Al-Rashidi Al-Otaibi Al-Ajmi Al-Dosari Al-Hajri Al-Kandari Al-Shammari Al-Anzi Al-Failakawi Al-Saqer Al-Khaldi Al-Harbi Al-Qallaf Al-Mulla Al-Ghanem Al-Shatti Al-Sayegh Al-Roumi Al-Tarrah Al-Awadhi Al-Salem'.split(
+    KUW: 'Al-Mutairi Al-Azmi Al-Enezi Al-Rashidi Al-Otaibi Al-Ajmi Al-Dosari Al-Hajri Al-Kandari Al-Shammari Al-Anzi Al-Failakawi Al-Saqer Al-Khaldi Al-Harbi Al-Qallaf Al-Mulla Al-Ghanem Al-Shatti Al-Sayegh Al-Roumi Al-Tarrah Al-Awadhi Al-Salem Al-Fadhli Al-Khaled Al-Dhafiri Al-Subaie Al-Yaqout Al-Bloushi Al-Mansour Al-Sanea Al-Ansari Al-Nasser Al-Saleh Al-Farhan Al-Hamdan Al-Jenfawi Al-Sahli Al-Ebrahim Al-Obaid'.split(
       ' ',
     ),
-    BHR: 'Al-Dosari Al-Aali Al-Binali Al-Hammadi Al-Mannai Al-Mahmood Al-Zayani Al-Kooheji Al-Jowder Al-Ansari Al-Sayed Al-Khaja Al-Madani Al-Shaikh Al-Mutawa Al-Alawi Al-Hawaj Al-Ghatam Al-Aradi Al-Ketbi Al-Marzooq Al-Sitrawi Al-Nuaimi Al-Mulla'.split(
+    BHR: 'Al-Dosari Al-Aali Al-Binali Al-Hammadi Al-Mannai Al-Mahmood Al-Zayani Al-Kooheji Al-Jowder Al-Ansari Al-Sayed Al-Khaja Al-Madani Al-Shaikh Al-Mutawa Al-Alawi Al-Hawaj Al-Ghatam Al-Aradi Al-Ketbi Al-Marzooq Al-Sitrawi Al-Nuaimi Al-Mulla Al-Malood Al-Dakeel Al-Romaihi Al-Buflasa Al-Shamsan Al-Safi Al-Aswad Al-Humaidan Al-Tamimi Al-Mousawi Al-Sabt Al-Haddad Al-Jamal Al-Baqali Al-Khayyat Al-Fardan Al-Dawood'.split(
       ' ',
     ),
-    OMA: 'Al-Balushi Al-Rawahi Al-Harthi Al-Hinai Al-Kindi Al-Siyabi Al-Ghafri Al-Riyami Al-Maamari Al-Shehhi Al-Mukhaini Al-Habsi Al-Jabri Al-Busaidi Al-Hosni Al-Lawati Al-Wahaibi Al-Saadi Al-Farsi Al-Mashani Al-Maskari Al-Amri Al-Kharusi Al-Abri'.split(
+    OMA: 'Al-Balushi Al-Rawahi Al-Harthi Al-Hinai Al-Kindi Al-Siyabi Al-Ghafri Al-Riyami Al-Maamari Al-Shehhi Al-Mukhaini Al-Habsi Al-Jabri Al-Busaidi Al-Hosni Al-Lawati Al-Wahaibi Al-Saadi Al-Farsi Al-Mashani Al-Maskari Al-Amri Al-Kharusi Al-Abri Al-Yahyaei Al-Ghassani Al-Raisi Al-Rushaidi Al-Mamari Al-Shukaili Al-Kaabi Al-Zadjali Al-Naabi Al-Subhi Al-Toubi Al-Salmi Al-Azri Al-Nabhani Al-Mahrouqi Al-Mandhari Al-Ismaili Al-Khaldi Al-Badri'.split(
       ' ',
     ),
-    QAT: 'Al-Marri Al-Kuwari Al-Thani Al-Sulaiti Al-Naimi Al-Hajri Al-Mohannadi Al-Kubaisi Al-Ansari Al-Muhannadi Al-Dosari Al-Mannai Al-Shammari Al-Obaidly Al-Haidos'.split(
+    QAT: 'Al-Marri Al-Kuwari Al-Thani Al-Sulaiti Al-Naimi Al-Hajri Al-Mohannadi Al-Kubaisi Al-Ansari Al-Muhannadi Al-Dosari Al-Mannai Al-Shammari Al-Obaidly Al-Haidos Al-Yafei Al-Emadi Al-Malki Al-Abdulla Al-Sada Al-Darwish Al-Mulla Al-Jaber Al-Nabit Al-Sayed Al-Khater Al-Meer Al-Jassim Al-Fakhroo Al-Ghanim Al-Misnad Al-Attiyah Al-Khulaifi Al-Rumaihi Al-Buainain Al-Yazidi Al-Sharshani Al-Braidi Al-Hitmi Al-Mahmoud'.split(
       ' ',
     ),
   };

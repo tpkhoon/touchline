@@ -25,7 +25,7 @@
     ),
     lao: P(
       `Khamphou Sith Somphone Phonexay Vilay Soukaphone Bounmy Kham Sengdao Anousone Chanthavixay Lamphone Keo Phouvieng Saysana Noy Vongsay Bounthavy Thongkham Sisouk Xaysana Phetdavanh Khamla Vanna`,
-      `Phommasone Vongsa Sisavath Keomany Sengsavang Souvannavong Phetsavong Inthavong Chanthavong Xayavong Sayavong Vilayphone Douangdara Khamvongsa Manivong Phimmasone Sithixay Luangkhot Soukhaseum Thammavong Vongxay Siharath Phommachanh Saysouk Bounnaphol`,
+      `Phommasone Vongsa Sisavath Keomany Sengsavang Souvannavong Phetsavong Inthavong Chanthavong Xayavong Sayavong Vilayphone Douangdara Khamvongsa Manivong Phimmasone Sithixay Luangkhot Soukhaseum Thammavong Vongxay Siharath Phommachanh Saysouk Bounnaphol Phongsavath Sihavong Vannasin Bouphavanh Keovilay Rattanavong Souksavanh Phanthavong Xaysana Latsavong Ounnalath Sengdara Boupha Vilaysack Khounsavanh Sisoulath Chanthaphone Phimphachanh`,
     ),
     khmer: P(
       `Sok Chan Vibol Sovann Dara Vuthy Rithy Piseth Sambath Kosal Pheakdey Visal Sopheak Veasna Channa Bora Rattana Samnang Sokha Makara Sophea Vichet Chhun Pisey Dalin Vannak Kimheng Sarun Reaksmey Seyha Theara Narith`,
@@ -266,15 +266,15 @@
     ),
     armenian: P(
       `Armen Aram Arman Artur Davit Gor Hakob Hayk Karen Levon Narek Samvel Tigran Vahe Vardan Arsen Garik Gevorg Grigor Hovhannes Mkhitar Nairi Rafayel Sargis Suren Vache Zaven Ruben Edgar Artak Aleksan`,
-      `Petrosyan Hovhannisyan Grigoryan Sargsyan Harutyunyan Karapetyan Avetisyan Gevorgyan Manukyan Mkrtchyan Danielyan Hakobyan Ghazaryan Stepanyan Vardanyan Baghdasaryan Melkonyan Simonyan Abrahamyan Galstyan Khachatryan Arakelyan Davtyan Poghosyan Tonoyan Sahakyan Margaryan`,
+      `Petrosyan Hovhannisyan Grigoryan Sargsyan Harutyunyan Karapetyan Avetisyan Gevorgyan Manukyan Mkrtchyan Danielyan Hakobyan Ghazaryan Stepanyan Vardanyan Baghdasaryan Melkonyan Simonyan Abrahamyan Galstyan Khachatryan Arakelyan Davtyan Poghosyan Tonoyan Sahakyan Margaryan Hayrapetyan Martirosyan Tovmasyan Aslanyan Badalyan Voskanyan Muradyan Minasyan Aghajanyan Yeghiazaryan Nazaryan Babayan Gasparyan Kirakosyan Ohanyan Barseghyan Nersisyan Asatryan`,
     ),
     azeri: P(
       `Elvin Rashad Farid Tural Ruslan Orkhan Elnur Mahir Vusal Nijat Samir Kamran Emin Ilkin Murad Rauf Tofig Zaur Anar Elchin Fuad Javid Kenan Namig Parviz Rufat Teymur Ulvi Vagif Yusif`,
-      `Mammadov Aliyev Hasanov Huseynov Ismayilov Abdullayev Guliyev Ahmadov Mustafayev Rzayev Safarov Jafarov Bagirov Mirzayev Karimov Nasibov Valiyev Kazimov Novruzov Rahimov Sadigov Tagiyev Sultanov Efendiyev`,
+      `Mammadov Aliyev Hasanov Huseynov Ismayilov Abdullayev Guliyev Ahmadov Mustafayev Rzayev Safarov Jafarov Bagirov Mirzayev Karimov Nasibov Valiyev Kazimov Novruzov Rahimov Sadigov Tagiyev Sultanov Efendiyev Aghayev Babayev Gurbanov Isayev Orujov Nabiyev Akhundov Dadashov Eyyubov Hajiyev Mahmudov Salimov Shahverdiyev Yusifov Zeynalov Gasimov Bayramov Allahverdiyev Farzaliyev`,
     ),
     kazakh: P(
       `Nurlan Askar Yerlan Daulet Bauyrzhan Marat Ruslan Talgat Arman Aslan Dias Yerzhan Kairat Sanzhar Timur Zhandos Adilet Berik Dastan Galym Islam Mukhtar Nurbol Olzhas Rustam Serik Temirlan Yernar Zhasulan Abylay`,
-      `Zhumabekov Nurgaliev Seitov Kasymov Ospanov Sadykov Bekzhanov Akhmetov Tleubayev Omarov Dauletov Sarsenov Kuanyshev Mukhametov Zhaksylykov Abenov Baimukhanov Kenzhebayev Tolegenov Utepov Yessenov Zhunussov Serikbayev Amanov`,
+      `Zhumabekov Nurgaliev Seitov Kasymov Ospanov Sadykov Bekzhanov Akhmetov Tleubayev Omarov Dauletov Sarsenov Kuanyshev Mukhametov Zhaksylykov Abenov Baimukhanov Kenzhebayev Tolegenov Utepov Yessenov Zhunussov Serikbayev Amanov Abdrakhmanov Aitbayev Bisenov Darkhanov Ermekov Iskakov Kaliyev Mukanov Nurmagambetov Orazbayev Rakhimov Suleimenov Temirkhanov Turlybekov Zhakupov Zhumagaliyev Maratov Kozhakhmetov Aldabergenov Baizhanov`,
     ),
     pakistani: P(
       `Muhammad Ali Ahmed Hassan Usman Bilal Imran Faisal Kamran Naveed Shahid Tariq Zubair Asad Danish Farhan Hamza Junaid Nadeem Omar Qasim Rizwan Saad Salman Tahir Waqar Yasir Zeeshan Adnan Babar Fahad Haider Irfan Khalid Mubashir Rehan`,

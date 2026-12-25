@@ -1198,6 +1198,11 @@
   // A player in the last season of his contract can agree to join you on a free in the summer, from the mid-season
   // window on (p.pre = { c: club, terms }); at the season's end he moves (Sea.endSeason → M.completePre).
   M.preOpen = () => FM.Season.baseRound() >= 11;
+  // What a warning about an expiring contract says about rivals: when they may talk to the player
+  M.preWhen = () =>
+    M.preOpen()
+      ? 'Other clubs can offer a pre-contract now.'
+      : 'Other clubs can offer a pre-contract from matchday 12.';
   M.canPre = function (p) {
     const s = S();
     if (!p.clubId || W.ownPlayer(p))

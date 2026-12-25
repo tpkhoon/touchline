@@ -167,7 +167,10 @@
     const d = xiMe - xiOpp + edge;
     const e = 1 / (1 + Math.exp(-d / 9)),
       draw = 0.28 * Math.exp(-((d / 16) ** 2));
-    return U.clamp(e - draw / 2, 0.01, 0.95);
+    // your own side wins a little more often than the strengths say: an assistant takes the decisions and a manager at the
+    // touchline reacts (tools/winchance.mjs measures it)
+    const lift = FM.S.user && me.id === FM.S.user.clubId ? 0.018 : 0;
+    return U.clamp(e - draw / 2 + lift, 0.01, 0.95);
   };
   Sea.seasonLabel = () => `${FM.S.year}/${String((FM.S.year + 1) % 100).padStart(2, '0')}`;
 
@@ -1115,6 +1118,10 @@
       (W.hasTrait(p, 'Versatile') ? 1.6 : 1)
     );
   };
+  // A record of how a player's positions have changed, for his career: {y, from, to} when his own position moves,
+  // {y, learned} when he has played another often enough to be comfortable there
+  Sea.LOG_POS_FIT = 0.85;
+  Sea.logPosition = (p, entry) => (p.posLog = p.posLog || []).push({ y: FM.S.year, ...entry });
   Sea.learnPositions = function (m) {
     for (const sd of m.sides) {
       if (sd.club.sim === 'nation') continue;
@@ -1127,6 +1134,8 @@
         const step =
           Sea.LEARN.step * Sea.learnRate(p) * (sd.user && W.isUser(sd.club.id) ? FM.Staff.impact('coach').learn : 1);
         (p.alt = p.alt || {})[t] = Math.round(Math.min(Sea.LEARN.max, now + step) * 1000) / 1000;
+        if (now < Sea.LOG_POS_FIT && p.alt[t] >= Sea.LOG_POS_FIT && !(p.posLog || []).some((e) => e.learned === t))
+          Sea.logPosition(p, { learned: t });
         (p.altY = p.altY || {})[t] = FM.S.year; // he played there this season: it stays sharp
       });
     }
@@ -1514,7 +1523,7 @@
           text: `Out of contract this season: ${leaving
             .slice(0, 3)
             .map((p) => W.short(p))
-            .join(', ')}${leaving.length > 3 ? ` and ${leaving.length - 3} more` : ''}`,
+            .join(', ')}${leaving.length > 3 ? ` and ${leaving.length - 3} more` : ''}. ${FM.Market.preWhen()}`,
         });
     }
     return out;
