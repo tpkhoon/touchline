@@ -585,7 +585,10 @@
   R.allTime = function (clubId) {
     const s = S(),
       c = club(clubId);
+    // (only those who have played for the club are built: naming every player in the world took most of a second)
+    const played = (spells) => (spells || []).some((q) => q.c === clubId);
     const people = Object.values(s.players)
+      .filter((p) => played(p.career.spells))
       .map((p) => ({
         id: p.id,
         name: W.name(p),
@@ -598,18 +601,20 @@
         derbyGoals: p.derbyGoals,
       }))
       .concat(
-        (s.retired || []).map((r) => ({
-          id: r.id,
-          name: W.name(r),
-          nat: r.nat,
-          pos: r.pos,
-          youth: r.youth,
-          cult: r.cult,
-          spells: r.spells || [],
-          active: false,
-          derbyGoals: r.derbyGoals,
-          became: r.became,
-        })),
+        (s.retired || [])
+          .filter((r) => played(r.spells))
+          .map((r) => ({
+            id: r.id,
+            name: W.name(r),
+            nat: r.nat,
+            pos: r.pos,
+            youth: r.youth,
+            cult: r.cult,
+            spells: r.spells || [],
+            active: false,
+            derbyGoals: r.derbyGoals,
+            became: r.became,
+          })),
       );
     const withClub = people
       .map((x) => {

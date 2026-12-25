@@ -2086,6 +2086,7 @@
   };
 
   // ---------------- Tactical prompts (live user match) ----------------
+  const quoteOf = (who, text) => ({ who: `${who.fn} ${who.ln}`, role: who.role, text });
   FM.Prompts = {
     check(m) {
       const sd = m.sides.find((s) => s.user);
@@ -2098,7 +2099,7 @@
         anl = FM.Staff.get('analyst');
       const sign = sd.idx === 0 ? 1 : -1;
       const last = m.momentum.slice(-6);
-      const quote = (who, text) => ({ who: `${who.fn} ${who.ln}`, role: who.role, text });
+      const quote = quoteOf;
       const mk = (id, o) => {
         used[id] = min;
         return { id, ...o };
@@ -2495,7 +2496,7 @@
           return "That didn't land. Some heads have dropped." + (steady ? ` ${W.short(capt)} tries to lift them.` : '');
         return 'A mixed reaction in the dressing room.';
       };
-      return {
+      const pr = {
         id: 'ht',
         icon: 'speech',
         title: 'Half-time team talk',
@@ -2541,6 +2542,17 @@
           },
         ],
       };
+      // Something to fix: the assistant asks it as a yes-or-no question on top, so a manager who never opens the tactics still
+      // takes part (any other talk is the "no"). Yes is the tactical tweak itself, which stays in the list, unshown, for the
+      // assistant's own talk in an instant result.
+      if (read.fix) {
+        const tweak = pr.options.find((o) => o.label === 'Tactical tweaks'),
+          ask = read.fix.label[0].toLowerCase() + read.fix.label.slice(1);
+        tweak.hidden = true;
+        pr.quote = quoteOf(FM.Staff.get('assistant'), `Shall we ${ask}, boss?`);
+        pr.options.unshift({ label: `Yes, ${ask}`, desc: read.fix.text, apply: tweak.apply });
+      }
+      return pr;
     },
   };
 

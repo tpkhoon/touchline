@@ -16,6 +16,7 @@
   const live = () => FM.S && FM.S.user && FM.S.players && !(FM.S.settings && FM.S.settings.noLiveEdit);
   const persist = () => {
     if (FM.SimRunner) FM.SimRunner.packed = null; // (a save packed before the edit would bring the old numbers back)
+    if (UI.dropLinks) UI.dropLinks(); // (a name may have changed)
     UI.save();
   };
   const busy = () => {

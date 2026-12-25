@@ -139,7 +139,12 @@
         .join('')}
       ${d.best ? `<div class="tiny" style="margin-top:6px">Most titles: <b>${cname(d.best.id)}</b>, ${d.best.n}</div>` : ''}
       ${(d.kills || []).length ? `<div class="tiny" style="margin-top:6px">Giant-killings: ${d.kills.map((k) => `${cname(k.id)} won it in ${k.y}`).join('; ')}</div>` : ''}
-      ${wins.length ? `<div class="tiny dim" style="margin-top:6px">Recent winners: ${esc(wins.join(' · '))}</div>` : ''}</details>`;
+      ${wins.length ? `<div class="tiny dim" style="margin-top:6px">Recent winners: ${esc(wins.join(' · '))}</div>` : ''}
+      ${
+        (st.archive || []).some((e) => (comp.type === 'league' ? e.comps : e.cups)?.[comp.id])
+          ? `<button class="btn sm" style="margin-top:8px;min-height:44px" data-act="arcRoll" data-kind="${comp.type === 'league' ? 'league' : 'cup'}" data-id="${esc(comp.id)}">Every winner and the title count</button>`
+          : ''
+      }</details>`;
   };
 
   // ---------------------------------------------------------------- the people of a legend

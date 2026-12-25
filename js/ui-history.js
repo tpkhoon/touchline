@@ -239,9 +239,44 @@
         return `<div class="row small tap" data-act="histComp" data-y="${e.year}" data-id="${esc(sel.id)}" style="padding:8px 0;border-top:1px solid var(--line);min-height:44px"><span class="dim" style="width:64px">${esc(e.label)}</span>${a ? `${a.mark}<b class="grow ellip">${esc(a.name)}</b>` : '<span class="grow dim">No winner</span>'}${b ? `<span class="tiny dim ellip" style="max-width:40%">${esc(b.name)}</span>` : ''}<span class="dim">›</span></div>`;
       })
       .join('');
-    return `${chips}<select data-input="arcComp" style="margin:4px 0 10px" aria-label="Competition">${opts}</select>
+    return `${chips}<select data-input="arcComp" style="margin:4px 0 10px" aria-label="Competition">${opts}</select>${rollCard(sel)}
       <div class="card flat" style="padding:2px 12px"><div class="row" style="padding:10px 0"><div class="h3 grow">${esc(sel.name)}</div><span class="tiny dim">${U.plural(sel.years.length, 'season')}</span></div>${rows}</div>`;
   }
+
+  // who has won it most since the records began, and the longest run
+  const ROLL_SHOWN = 6;
+  function rollCard(sel) {
+    const { titles, run } = H().roll(sel),
+      nat = sel.kind === 'tourn';
+    if (!titles.length) return '';
+    const who = (id) => {
+      const x = side(id, nat);
+      return `${x.mark}<span class="grow ellip">${esc(x.name)}</span>`;
+    };
+    const more = titles.length - ROLL_SHOWN;
+    return `<div class="card flat" style="padding:2px 12px 10px"><div class="row" style="padding:10px 0 4px"><div class="h3 grow">Most titles</div><span class="tiny dim">since records began</span></div>${titles
+      .slice(0, ROLL_SHOWN)
+      .map(
+        (t) =>
+          `<div class="row small ${nat ? '' : 'tap'}" ${nat ? '' : `data-act="clubView" data-id="${esc(t.id)}"`} style="min-height:44px;border-top:1px solid var(--line);gap:8px">${who(t.id)}<b>${t.n}</b></div>`,
+      )
+      .join(
+        '',
+      )}${more > 0 ? `<div class="tiny dim">and ${U.plural(more, nat ? 'other winner' : 'other club')}</div>` : ''}${
+      run && run.n > 1
+        ? `<div class="small" style="margin-top:8px">Longest run: <b>${esc(side(run.id, nat).name)}</b>, ${run.n} in a row <span class="dim">(${esc(run.from)} to ${esc(run.to)})</span></div>`
+        : ''
+    }</div>`;
+  }
+  // from a competition's history card: the archive opened on that competition
+  UI.acts.arcRoll = (d) => {
+    UI.closeAllSheets();
+    UI._arcView = 'comps';
+    UI._arcKind = d.kind;
+    UI._arcComp = d.id;
+    UI.sub.club = 'archive';
+    UI.go('club');
+  };
 
   // the Archive screen: seasons, or a competition year by year
   UI.archiveTabs = function (seasons) {

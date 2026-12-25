@@ -307,6 +307,15 @@
   C.bar = (v, color) =>
     `<div class="bar"><i style="width:${U.clamp(v, 0, 100)}%;${color ? 'background:' + color : ''}"></i></div>`;
   C.moodColor = (v) => (v >= 65 ? 'var(--good)' : v >= 40 ? 'var(--warn)' : 'var(--bad)');
+  // (worked out once for a screen's worth of rows, not once a row)
+  let marksFor = null;
+  const quotaMarks = (clubId) => {
+    if (!marksFor || marksFor.id !== clubId) {
+      marksFor = { id: clubId, f: FM.Reg.marks(FM.clubOf(clubId)) };
+      Promise.resolve().then(() => (marksFor = null));
+    }
+    return marksFor.f;
+  };
   C.playerRow = function (p, extra = '', right = '') {
     const own = W.ownPlayer(p);
     const [ml, me] = W.moraleLabel(p.morale);
@@ -325,6 +334,9 @@
       tags.push(
         `<span class="pill" title="Played in a cup for another club this season: he cannot play in it for this one">Cup-tied</span>`,
       );
+    if (own && FM.Reg)
+      for (const [label, why] of quotaMarks(p.clubId)(p))
+        tags.push(`<span class="pill" title="${why}" aria-label="${why}">${label}</span>`);
     if (own && p.unreg)
       tags.push(
         '<span class="pill bad" title="Left off the registered squad: out until the next window closes">Unregistered</span>',
@@ -568,6 +580,21 @@
   // saves are put off until two minutes have passed since the last, and the game saves when it goes to the background (force). The state is
   // still packed from what is current when it does.
   const SAVE_EVERY = 120000;
+  // Elsewhere, turning a big world into text stops the screen for seconds, so changes made one after another (a few taps on the
+  // tactics board) are saved together: after a short quiet, and never later than SAVE_MAX after the first of them. Saved at once
+  // when forced (leaving the page, going to the title, "Save now"), and when the simulation worker has the text ready.
+  const SAVE_QUIET = 1500,
+    SAVE_MAX = 10000;
+  let soon = null;
+  const dropSoon = () => {
+    if (soon) clearTimeout(soon.t);
+    soon = null;
+  };
+  // write what is waiting before the world is swapped for another
+  UI.flushSave = () => {
+    if (soon && soon.S === FM.S) UI.save(true);
+    dropSoon();
+  };
   UI.save = function (force) {
     const lite = FM.SimRunner && FM.SimRunner.lowMemory && FM.SimRunner.lowMemory();
     if (lite && force !== true && Date.now() - (UI._lastSave || 0) < SAVE_EVERY) {
@@ -582,12 +609,34 @@
         );
       return true;
     }
+    const ready = FM.SimRunner && FM.SimRunner.packed && FM.SimRunner.packed.S === FM.S;
+    if (!lite && force !== true && !ready) {
+      const first = soon && soon.S === FM.S ? soon.first : Date.now();
+      dropSoon();
+      soon = {
+        S: FM.S,
+        first,
+        t: setTimeout(
+          () => {
+            const due = soon;
+            soon = null;
+            if (due && due.S === FM.S) UI.save(true);
+          },
+          Math.max(0, Math.min(SAVE_QUIET, first + SAVE_MAX - Date.now())),
+        ),
+      };
+      return true;
+    }
+    // (the worker's text is of the world as the days left it: a change made since means it is packed afresh)
+    const changed = soon && soon.S === FM.S;
+    dropSoon();
     UI._lastSave = Date.now();
     UI._saveDue = false;
     UI._saves = (UI._saves || 0) + 1;
     if (UI.simBusy) return false; // the world is being simulated elsewhere; it saves when it comes back
     try {
-      const pre = FM.SimRunner && FM.SimRunner.takePacked(FM.S);
+      let pre = FM.SimRunner && FM.SimRunner.takePacked(FM.S);
+      if (changed) pre = null;
       FM.Save.write(UI.slot, FM.S, pre).catch((e) => {
         console.warn('save failed', e);
         UI.toast(
@@ -604,6 +653,7 @@
   };
   UI.slotMeta = (n) => FM.Save.metaOf(n);
   UI.load = async function (n) {
+    UI.flushSave();
     FM.mark('load-start');
     let raw = null;
     try {
@@ -835,6 +885,7 @@
   const navOf = (tab) => (MORE_TABS.includes(tab) ? 'more' : tab);
   const SWIPE = ['home', 'squad', 'transfers', 'league'];
   UI.mount = function () {
+    if (UI.dropLinks) UI.dropLinks(); // (another career may be opening)
     const app = $('#app');
     app.innerHTML = `<header class="topbar" id="topbar"></header><main id="main"></main><nav class="nav" id="nav">${TABS.map(([k, i, l]) => `<button data-act="tab" data-tab="${k}" id="nav-${k}"><span class="ni">${i}</span><span class="nl">${l}</span></button>`).join('')}</nav>`;
     UI.render();
@@ -1006,7 +1057,7 @@
   // Out of work, only actions that make sense without a club run (anything club-bound — offers, talks, tactics,
   // old feed decisions — would reach for a club that isn't there). A whitelist fails safe: a toast, never a crash.
   const OUT_OF_WORK_OK =
-    /^(tab|sub|openSettings|liveEdit|liveEditPlayer|liveEditClub|liveBulk|live[A-Z]\w*|edOpenLive|ed[A-Z]\w*|wvFold|lrank[A-Z]\w*|slot|formation|tac|invfb|autoXI|fixXI|role|pickSlot|coverToggle|lnkComp|spotsFold|spotsRegion|totwComp|totwRound|awardsComp|chartsKind|fxSet|closeSheet|player|clubView|takeJob|iv[A-Z]\w*|takeJobGo|advance|skipToMatch|skipToMatchGo|simDaysAsk|simDays|simAuto|simDaysGo|simUntil|simPick|simType|simGo|simStop|expandSet|expandMode|bulkUndo|expandReroll|reviewFollow|expandEdit|expandSave|expandReset|preview|kickoff|instant|talkPick|warmPick|follow|leagueGo|post[A-Z]\w*|m[A-Z]\w*|theme|setFlag|ngSim|ngSimPreset|textSize|tut[A-Z]w*|errLogw*|setMatchView|speedDef|saveNow|exportSave|importSave|dev[A-Z]\w*|reportProblem|sendReport|shareReport|sendFeedback|sendFeedbackGo|importTo|toTitle|continue|newCareer|ng(LiveEdit|Slot|Back|Next|Club|Random|Rule|Start|Unemployed|Avatar|AvatarBg|Want|Diff|View|Suggest|DbPick|DbClear)|matchReport|share|clearRead|roundupAll|currency|statsComp|charts[A-Z]\w*|cupsView|cupsFold|foldAll|wvFoldAll|digestTable|goCups|goHome|goNeed|find|findText|manager|term|termOk|termList|goNation|nation|natTab|nt[A-Z]\w*|course|installApp|sqSort|sqStat|sqAlt|sqFilter|shortlist|sf[A-Z]\w*|rf[A-Z]\w*|compare|restoreReport|dismissReport|dismissWeak)$/;
+    /^(tab|sub|openSettings|liveEdit|liveEditPlayer|liveEditClub|liveBulk|live[A-Z]\w*|edOpenLive|ed[A-Z]\w*|wvFold|lrank[A-Z]\w*|slot|formation|tac|invfb|autoXI|fixXI|role|pickSlot|coverToggle|lnkComp|spotsFold|spotsRegion|totwComp|totwRound|awardsComp|chartsKind|fxSet|closeSheet|player|clubView|ctab|ptab|attr[A-Z]\w*|natManager|primer|exportDb|intlRegion|simDetail\w*|simNext\w*|jobApply|takeJob|iv[A-Z]\w*|takeJobGo|advance|skipToMatch|skipToMatchGo|simDaysAsk|simDays|simAuto|simDaysGo|simUntil|simPick|simType|simGo|simStop|expandSet|expandMode|bulkUndo|expandReroll|reviewFollow|expandEdit|expandSave|expandReset|preview|kickoff|instant|talkPick|warmPick|follow|leagueGo|post[A-Z]\w*|m[A-Z]\w*|theme|setFlag|ngSim|ngSimPreset|textSize|tipOk|tut[A-Z]\w*|errLog\w*|setMatchView|speedDef|saveNow|exportSave|importSave|dev[A-Z]\w*|reportProblem|sendReport|shareReport|sendFeedback|sendFeedbackGo|importTo|toTitle|continue|newCareer|ng(LiveEdit|Slot|Back|Next|Club|Random|Rule|Start|Unemployed|Avatar|AvatarBg|Want|Diff|View|Suggest|DbPick|DbClear)|matchReport|share|clearRead|roundupAll|currency|statsComp|charts[A-Z]\w*|cupsView|cupsFold|foldAll|wvFoldAll|digestTable|goCups|goHome|goNeed|arc[A-Z]\w*|hist[A-Z]\w*|find|findText|manager|term|termOk|termList|goNation|nation|natTab|nt[A-Z]\w*|course|installApp|sqSort|sqStat|sqAlt|sqFilter|shortlist|sf[A-Z]\w*|rf[A-Z]\w*|compare|restoreReport|dismissReport|dismissWeak)$/;
   // A club badge anywhere opens that club's overview, except where choosing the club is the point of the button,
   // and not during a match
   const CREST_KEEP = /^(ngClub|ngRandom|clubView|clubGoMine|takeJob)$/;
@@ -1124,18 +1175,28 @@
   let linkIndex = null,
     linkKey = '';
   const NAME_START = /\p{Lu}[\p{L}'’.-]*/gu;
+  // Kept for the season and only added to when the squads change (W.rosterVer): naming every player of a big world again after
+  // each signing stopped a phone for seconds. A transfer changes nobody's name; an edit or another career drops the list.
+  UI.dropLinks = () => (linkIndex = null);
   const buildLinks = () => {
     const S = FM.S;
-    const key = `${S.year}|${W.rosterVer}|${Object.keys(S.clubs).length}|${Object.keys(S.comps).length}`;
-    if (linkIndex && key === linkKey) return linkIndex;
-    const by = new Map();
-    const add = (name, act, id, cls) => {
+    if (!linkIndex || linkIndex.year !== S.year)
+      linkIndex = { year: S.year, by: new Map(), seen: new Set(), done: new Set() };
+    const ix = linkIndex,
+      key = `${W.rosterVer}|${Object.keys(S.clubs).length}|${Object.keys(S.comps).length}`;
+    if (key === linkKey && ix.ready) return ix.by;
+    const { by, seen, done } = ix,
+      grown = new Set();
+    const add = (name, act, id) => {
       if (!name || name.length < 4) return;
       const first = name.match(/^\p{Lu}[\p{L}'’.-]*/u);
-      if (!first) return;
-      const list = by.get(first[0]) || [];
-      if (!list.some((x) => x.name === name)) list.push({ name, act, id });
-      by.set(first[0], list);
+      if (!first || seen.has(name)) return;
+      seen.add(name);
+      const list = by.get(first[0]);
+      if (list) {
+        list.push({ name, act, id });
+        grown.add(list);
+      } else by.set(first[0], [{ name, act, id }]);
     };
     for (const c of Object.values(S.clubs)) if (c.comp) add(c.name, 'clubView', c.id);
     for (const c of Object.values(S.comps)) {
@@ -1143,10 +1204,17 @@
       if (c.baseName && c.baseName !== c.name) add(c.baseName, 'lnkComp', c.id);
     }
     for (const t of Object.values(S.nteams || {})) add(t.name, 'nation', t.id);
-    for (const p of Object.values(S.players)) if (!p.retired) add(W.name(p), 'player', p.id);
-    for (const list of by.values()) list.sort((a, b) => b.name.length - a.name.length);
+    for (const id in S.players) {
+      if (done.has(id)) continue;
+      done.add(id);
+      const p = S.players[id];
+      if (!p.retired) add(W.name(p), 'player', p.id);
+    }
+    // (longest first, so the whole of a name is taken before a shorter one inside it)
+    for (const list of grown) list.sort((a, b) => b.name.length - a.name.length);
     linkKey = key;
-    return (linkIndex = by);
+    ix.ready = true;
+    return by;
   };
   const SKIP_LINK =
     '[data-act],[data-nolink],button,a,input,select,textarea,option,script,style,svg,.sh-head,.hero,.pcard-hero,#topbar,#matchOv,.nav,.tag,.h1,.h2,.t-title';
@@ -2250,6 +2318,7 @@
     UI.toast('Fate has chosen…');
   };
   UI.acts.ngStart = (d) => {
+    UI.flushSave();
     const quick = !!(d && d.quick);
     $('#app').innerHTML =
       `<div class="title"><div class="logo" style="font-size:40px">Building<br>your world<span>…</span></div><div class="tag">Generating clubs, players, personalities and scouting networks. This takes a little while on a phone.</div><div class="buildbar" aria-hidden="true"><i></i></div><div class="small" id="ng-step" role="status" aria-live="polite" style="color:#e6edf6;margin-top:14px">Starting…</div><div class="tiny" style="color:#9fb0c5;margin-top:18px;line-height:1.6;max-width:300px"><b style="color:#e6edf6">While you wait</b><br>${U.pick(['Continue plays forward until something needs you: nothing slips past.', 'Stars are measured against your own league: three and a half is a typical starter there.', 'Young players grow with minutes; a talented teenager on the bench stalls.', 'Every signing needs a registration place under your league rules.', 'A tired side concedes late goals: rotate before a run of games.'])}</div></div>`;

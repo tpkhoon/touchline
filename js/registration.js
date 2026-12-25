@@ -613,6 +613,34 @@
     }
     return fixed;
   };
+  // The small marks of a squad row: what each player counts as under the club's league rules, so a quota can be read at a
+  // glance. Returns a function of a player giving [short label, what it means] pairs; only rules the league has are marked.
+  R.marks = function (c) {
+    const r = R.rulesFor(c);
+    if (!r) {
+      const limit = !R.real() && FM.S.rules.foreignLimit < W.NO_LIMIT;
+      return (p) => (limit && p.nat !== c.nat ? [['Foreign', 'Counts against the foreign player limit']] : []);
+    }
+    const foreign = !!(r.foreign || r.matchday),
+      home = !!(r.squad || r.hgMin || R.requirements(r, c).some((q) => /home|train/i.test(q.label))),
+      m = R.mls(c),
+      dps = new Set();
+    if (m)
+      W.squad(c.id)
+        .filter((p) => !p.team && !(p.loan && p.loan.from === c.id))
+        .sort((a, b) => b.wage - a.wage)
+        .slice(0, m.dp)
+        .forEach((p) => p.wage * WKS() > m.maxCharge && dps.add(p.id));
+    return (p) => {
+      const out = [];
+      if (foreign && R.isForeign(p, c, r)) out.push(['Foreign', 'Counts against the foreign player limit']);
+      if (r.nonEU && R.nonEU(p, c)) out.push(['Non-EU', 'Counts against the non-EU limit']);
+      if (home && R.homegrown(p, c.nat))
+        out.push(['HG', p.youth === c.id ? 'Homegrown: trained at this club' : 'Homegrown: trained in this country']);
+      if (dps.has(p.id)) out.push(['DP', 'Designated Player: paid above the maximum charge']);
+      return out;
+    };
+  };
   // Limits on the matchday squad (XI and bench) for W.pickXI: [{ f: counts against it, cap }]
   const limCache = new Map();
   R.matchdayLimits = function (club) {

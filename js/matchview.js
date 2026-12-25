@@ -972,7 +972,7 @@
     wrap.querySelectorAll('.prompt').forEach((e) => e.remove());
     const el = document.createElement('div');
     el.className = 'prompt';
-    el.innerHTML = `<div class="row"><span class="pi">${UI.ico(p.icon)}</span><div class="grow"><div class="tiny" style="color:#8ea0b7;font-weight:800;letter-spacing:1px">TACTICAL MOMENT · ${esc(MV.m.clock)}</div><div class="pt">${esc(p.title)}</div></div></div><div class="pb">${esc(p.body)}</div>${p.quote ? `<div class="q"><b>${esc(p.quote.who)} · ${esc(p.quote.role)}</b>“${esc(p.quote.text)}”</div>` : ''}${p.options.map((o, i) => `<button class="opt" data-act="mOpt" data-i="${i}"><b>${esc(o.label)}</b>${o.desc ? `<span>${esc(o.desc)}</span>` : ''}</button>`).join('')}`;
+    el.innerHTML = `<div class="row"><span class="pi">${UI.ico(p.icon)}</span><div class="grow"><div class="tiny" style="color:#8ea0b7;font-weight:800;letter-spacing:1px">TACTICAL MOMENT · ${esc(MV.m.clock)}</div><div class="pt">${esc(p.title)}</div></div></div><div class="pb">${esc(p.body)}</div>${p.quote ? `<div class="q"><b>${esc(p.quote.who)} · ${esc(p.quote.role)}</b>“${esc(p.quote.text)}”</div>` : ''}${p.options.map((o, i) => (o.hidden ? '' : `<button class="opt" data-act="mOpt" data-i="${i}"><b>${esc(o.label)}</b>${o.desc ? `<span>${esc(o.desc)}</span>` : ''}</button>`)).join('')}`;
     wrap.appendChild(el);
   };
   UI.acts.mOpt = (d) => {

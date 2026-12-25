@@ -199,16 +199,21 @@
             )
             .join(
               '',
-            )}</div>${o.mode === 'pre' ? `<div class="tiny dim" style="margin:-4px 2px 8px">No fee: his contract ends this summer and he joins you then. Other clubs may be after him too.</div>` : ''}`
+            )}</div>${o.mode === 'pre' ? `<div class="tiny dim" style="margin:-4px 2px 8px">No fee: his contract ends this summer and he joins you then. Other clubs may be after him too. ${UI.term('precontract')}</div>` : ''}`
         : '';
     let body = '';
     if (o.mode === 'loan') {
-      body = `<div class="h3" style="margin-top:12px">Share of wages you pay</div>${chipRow('ofSet', 'share', o.share, [
-        [0.25, '25%'],
-        [0.5, '50%'],
-        [0.75, '75%'],
-        [1, '100%'],
-      ])}
+      body = `<div class="h3" style="margin-top:12px">Share of wages you pay ${UI.term('wageshare')}</div>${chipRow(
+        'ofSet',
+        'share',
+        o.share,
+        [
+          [0.25, '25%'],
+          [0.5, '50%'],
+          [0.75, '75%'],
+          [1, '100%'],
+        ],
+      )}
         <div class="small dim" style="margin-top:6px">That's ${U.money(p.wage * o.share)}/wk of his ${U.money(p.wage)}/wk.</div>
         <div class="row" style="margin-top:14px"><div class="h3 grow">Loan fee (optional)</div></div>
         ${numIn('loanFee', o.loanFee, 'ngLoanFee')}${stepBtns('loanFee', [-1e5, -1e4, 1e4, 1e5])}

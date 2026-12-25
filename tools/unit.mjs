@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loadSim } from './harness.mjs';
+import { loadSim, ROOT } from './harness.mjs';
 
 const { FM } = loadSim(5);
 const U = FM.U,
@@ -2062,6 +2062,98 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
     Object.assign(W, keep);
     Object.assign(Sea, keepSea);
     FM.S = S0;
+  }
+}
+
+// ---- the roll of a competition: titles by club and the longest run
+{
+  const year = (y, w) => ({ year: y, label: String(y), comps: { L: { champion: w } } });
+  const roll = FM.History.roll({
+    id: 'L',
+    kind: 'league',
+    years: [year(2030, 'b'), year(2029, 'a'), year(2028, 'b'), year(2027, 'b'), year(2026, 'a')],
+  });
+  eq(
+    roll.titles.map((t) => [t.id, t.n]),
+    [
+      ['b', 3],
+      ['a', 2],
+    ],
+    'titles are counted, most first',
+  );
+  eq([roll.run.id, roll.run.n, roll.run.from, roll.run.to], ['b', 2, '2027', '2028'], 'the longest run in a row');
+}
+
+// ---- out of work: the buttons that only look, move about or find a job must not be blocked, and club business must be
+{
+  const src = fs.readFileSync(path.join(ROOT, 'js/ui-core.js'), 'utf8');
+  const ok = new RegExp(src.match(/const OUT_OF_WORK_OK =\s*\/(.*)\/;/)[1]);
+  eq(
+    'jobApply takeJob ctab ptab natManager primer tipOk tutReplay tutNext errLogClear arcView histComp find'
+      .split(' ')
+      .filter((a) => !ok.test(a)),
+    [],
+    'looking around and applying for jobs work out of work',
+  );
+  eq(
+    'offer scoutPlayer resign'.split(' ').filter((a) => ok.test(a)),
+    [],
+    'club business stays blocked out of work',
+  );
+}
+
+// ---- half-time: something to fix is asked as a yes-or-no question
+{
+  const keep = { read: FM.Matchday.halfRead, get: FM.Staff.get, impact: FM.Staff.impact };
+  let fixed = 0;
+  FM.Staff.get = () => ({ fn: 'Sam', ln: 'Reid', role: 'Assistant' });
+  FM.Staff.impact = () => ({ fam: 1 });
+  FM.Matchday.halfRead = () => ({
+    lines: [['hole', 'They are opening the block.']],
+    fix: { label: 'Step up to a mid block', text: 'Get tighter.', apply: () => String(++fixed) },
+  });
+  const side = (idx) => ({ idx, user: !idx, goals: 0, xg: 0.5, mods: { att: 1, mid: 1, def: 1 } });
+  try {
+    const pr = FM.Prompts.halftime({ sides: [side(0), side(1)] });
+    eq(pr.options[0].label, 'Yes, step up to a mid block', 'the fix is the first answer');
+    ok(/Shall we step up/.test(pr.quote.text), 'the assistant asks it');
+    pr.options[0].apply();
+    eq(fixed, 1, 'yes makes the change');
+    eq(
+      pr.options.filter((o) => o.hidden).map((o) => o.label),
+      ['Tactical tweaks'],
+      'the same change is not offered twice',
+    );
+  } finally {
+    FM.Matchday.halfRead = keep.read;
+    FM.Staff.get = keep.get;
+    FM.Staff.impact = keep.impact;
+  }
+}
+
+// ---- squad rows: the quota marks follow the league's rules
+{
+  const keep = { rules: FM.Reg.rulesFor, real: FM.Reg.real, foreign: FM.Reg.isForeign, home: FM.Reg.homegrown };
+  const reqs = FM.Reg.requirements;
+  try {
+    FM.Reg.real = () => true;
+    FM.Reg.requirements = () => [];
+    FM.Reg.isForeign = (p) => p.id === 'a';
+    FM.Reg.homegrown = (p) => p.id === 'b';
+    const labels = (rule, id) => {
+      FM.Reg.rulesFor = () => rule;
+      return FM.Reg.marks({ id: 'c1', nat: 'ENG' })({ id }).map((m) => m[0]);
+    };
+    eq(labels({ foreign: 3 }, 'a'), ['Foreign'], 'a foreign limit marks the foreign player');
+    eq(labels({ foreign: 3 }, 'b'), [], 'no homegrown rule, no homegrown mark');
+    eq(labels({ squad: 25, hg: 8 }, 'b'), ['HG'], 'a squad list marks the homegrown player');
+    eq(labels({ squad: 25, hg: 8 }, 'a'), [], 'no foreign limit, no foreign mark');
+  } finally {
+    FM.Reg.rulesFor = keep.rules;
+    FM.Reg.real = keep.real;
+    FM.Reg.isForeign = keep.foreign;
+    FM.Reg.homegrown = keep.home;
+    FM.Reg.requirements = reqs;
   }
 }
 

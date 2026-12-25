@@ -289,6 +289,10 @@
       'Pre-contract',
       'A player in the last season of his deal agrees now to join you in the summer, with no fee to pay.',
     ],
+    wageshare: [
+      'Wage share',
+      'A loaned player keeps his wage. This is the part your club pays; his own club pays the rest, and may refuse if your part is too small.',
+    ],
     release: ['Release clause', 'A fee written into a contract. A club that pays it cannot be turned down.'],
     sellon: ['Sell-on clause', 'The selling club gets a share of the fee the next time the player is sold.'],
   };

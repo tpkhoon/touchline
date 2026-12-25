@@ -107,6 +107,33 @@
     return all;
   };
 
+  // The roll of one competition from those (years newest first): titles by winner, most first (level on titles: the one
+  // who won more recently), and the longest run of seasons in a row by one winner
+  H.roll = function (o) {
+    const winner = (e) => {
+      if (o.kind === 'tourn') return (e.tourns.find((t) => t.id === o.id) || {}).winner;
+      const x = o.kind === 'league' ? e.comps[o.id] : e.cups[o.id];
+      return x && (x.champion || x.winner);
+    };
+    const titles = new Map();
+    let run = null,
+      now = null;
+    for (const e of o.years.slice().reverse()) {
+      const id = winner(e);
+      if (!id) {
+        now = null;
+        continue;
+      }
+      const t = titles.get(id) || { id, n: 0, last: 0 };
+      t.n++;
+      t.last = e.year;
+      titles.set(id, t);
+      now = now && now.id === id ? { ...now, n: now.n + 1, to: e.label } : { id, n: 1, from: e.label, to: e.label };
+      if (!run || now.n > run.n) run = now;
+    }
+    return { titles: [...titles.values()].sort((a, b) => b.n - a.n || b.last - a.last), run };
+  };
+
   // A match by its id within one season of one competition
   H.match = function (entry, compId, id) {
     const t = (entry.tourns || []).find((x) => x.id === compId);

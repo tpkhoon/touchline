@@ -4906,7 +4906,7 @@
     UI.render();
   };
   UI.acts.saveNow = () => {
-    if (UI.save()) UI.toast('Saved');
+    if (UI.save(true)) UI.toast('Saved');
   };
   const backupLine = (s) => {
     const b = s.settings.lastBackup;

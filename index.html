@@ -21,11 +21,23 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <!-- Game fonts are bundled for offline play. The emoji font is an online-only extra for Windows flags; phones use their own emoji. -->
     <link rel="stylesheet" href="css/fonts.css?v=170" />
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap"
+      rel="stylesheet"
+      media="print"
+      onload="this.media = 'all'"
+    />
     <link rel="stylesheet" href="css/app.css?v=170" />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <!-- something to see while the scripts load: the title screen replaces it -->
+      <div
+        style="position: fixed; inset: 0; display: grid; place-items: center; font: 700 28px sans-serif; color: #eef2f8"
+      >
+        Touchline
+      </div>
+    </div>
     <script src="js/core.js?v=170"></script>
     <script src="js/data.js?v=170"></script>
     <script src="js/names.js?v=170"></script>

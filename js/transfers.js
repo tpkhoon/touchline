@@ -35,24 +35,25 @@
   T.isSettled = (p) => p.settled != null && FM.Season.dayIndex() < p.settled;
   // A club's five best players (cached per matchday: the AI market asks this for thousands of players)
   /** @type {any} */
-  let keyCache = { k: null, m: null };
+  let keyCache = { k: null };
   T.isKey = function (p) {
     if (!p.clubId) return false;
     const k = `${FM.S.year}-${FM.S.day}`;
     if (keyCache.k !== k || keyCache.S !== FM.S) {
       const by = {};
-      Object.values(FM.S.players).forEach((q) => {
+      for (const id in FM.S.players) {
+        const q = FM.S.players[id];
         if (q.clubId && !q.retired) (by[q.clubId] = by[q.clubId] || []).push(q);
-      });
-      const m = new Set();
-      for (const id in by)
-        by[id]
-          .sort((a, b) => b.ca - a.ca)
-          .slice(0, 5)
-          .forEach((q) => m.add(q.id));
-      keyCache = { k, m, S: FM.S };
+      }
+      // (a club's five are sorted only when somebody asks about that club)
+      keyCache = { k, by, m: {}, S: FM.S };
     }
-    return keyCache.m.has(p.id);
+    const five = (keyCache.m[p.clubId] ||= (keyCache.by[p.clubId] || [])
+      .slice()
+      .sort((a, b) => b.ca - a.ca)
+      .slice(0, 5)
+      .map((q) => q.id));
+    return five.includes(p.id);
   };
   T.askPrice = function (p) {
     if (!p.clubId) return 0;

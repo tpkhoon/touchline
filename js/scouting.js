@@ -803,7 +803,18 @@
       if (avg >= 7.0 && p.value < 1.5e6)
         v.moneyball = `Analytics flag: averaging ${avg.toFixed(2)} — output of a player worth far more than ${U.money(p.value)}.`;
     }
-    v.fee = k >= 20 ? U.roundMoney(FM.Transfers.askPrice(p) * (1 + (rep ? rep.err * 0.1 * unc : 0))) : null;
+    // (worked out only when something reads it: every star rating in a list takes a view, and the price is the dear part)
+    let fee;
+    Object.defineProperty(v, 'fee', {
+      enumerable: true,
+      get: () =>
+        fee !== undefined
+          ? fee
+          : (fee = k >= 20 ? U.roundMoney(FM.Transfers.askPrice(p) * (1 + (rep ? rep.err * 0.1 * unc : 0))) : null),
+      set: (x) => {
+        fee = x;
+      },
+    });
     // Scout's grade + recommendation: what the scout believes (not the truth), set against what the club needs and can pay. A
     // good player the side does not need, or cannot afford, is one to watch, not one to sign.
     if (v.ca) {
