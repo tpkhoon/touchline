@@ -2387,6 +2387,29 @@
     }
     return u.tactic2;
   };
+  // Plan B can be marked for a kind of match: the preview then offers to start with it. gap is their XI's average ability
+  // less yours. Returns why it fits, or nothing.
+  W.PLAN_WHEN = { press: 'High press', deep: 'Deep block', tough: 'Tough away', weak: 'Weaker side' };
+  W.planFits = function (when, { press, home, gap }) {
+    if (when === 'press' && press === 'High Press') return 'they press high';
+    if (when === 'deep' && press === 'Low Block') return 'they sit deep';
+    if (when === 'tough' && !home && gap >= 3) return 'it is away at a stronger side';
+    if (when === 'weak' && gap <= -5) return 'they are the weaker side';
+    return '';
+  };
+  // Plan B for one match only: swapped in now, swapped back when the match is over
+  W.startWithPlanB = function () {
+    const u = FM.S.user;
+    if (u.swapBack || !u.tactic2) return;
+    W.swapTactics();
+    u.swapBack = true;
+  };
+  W.restorePlan = function () {
+    const u = FM.S.user;
+    if (!u || !u.swapBack) return;
+    delete u.swapBack;
+    W.swapTactics();
+  };
   // Swap: Plan B becomes the tactic you start with. Captain and set-piece takers stay with the team, not the plan.
   W.swapTactics = function () {
     const u = FM.S.user,
@@ -4017,6 +4040,7 @@
     club.boardConf = 70;
     S.user.joinedClubYear = S.year;
     S.user.tactic = club.tactic;
+    delete S.user.swapBack; // (a one-match swap belonged to the old job)
     if (S.user.tactic.fam == null) S.user.tactic.fam = 55; // tactical familiarity 0–100
     S.user.preseason = S.user.preseason || {};
     if (isNew) W.startingStaff(club); // the staff a new job comes with follow the size of the club

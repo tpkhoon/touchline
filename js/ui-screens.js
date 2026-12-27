@@ -535,6 +535,11 @@
     const n = S().news.find((x) => x.id === d.id);
     // (v 2: a loan accepted with a guaranteed-minutes clause, which they give because they see him as a regular starter)
     if (d.v === '2' && n.data.loan) n.data.loan.clause = true;
+    // (accepted from the loan terms sheet: its minutes choice counts, and the sheet has nothing left to say)
+    if (document.querySelector('.sheet-wrap .loan-sheet')) {
+      if (d.v === '1' && UI._loan.clause && n.data.loan.starts) n.data.loan.clause = true;
+      UI.closeAllSheets();
+    }
     n.reply = FM.Transfers.respondBid(n, d.v === '1' || d.v === '2');
     UI.toast(n.reply);
     UI.save();
@@ -1480,7 +1485,18 @@
       A = S().user.tactic,
       B = S().user.tactic2;
     const plans = `<div class="seg" style="margin-bottom:6px"><button class="${planB ? '' : 'on'}" data-act="tacPlan" data-v="A">Plan A · ${Math.round(A.fam ?? 60)}%</button><button class="${planB ? 'on' : ''}" data-act="tacPlan" data-v="B">Plan B${B ? ` · ${Math.round(B.fam ?? 40)}%` : ''}</button></div>
-      <div class="tiny dim" style="margin:0 2px 10px">${planB ? 'Plan B: switch to it during a match from Tactics. It has its own familiarity, which grows when you use it.' : 'Plan A starts every match. Set up a Plan B to switch to during a match (a chase, or shutting up shop).'}${planB ? ` <button class="btn sm" data-act="swapPlans">Make Plan B the starting plan</button>` : ''}</div>`;
+      <div class="tiny dim" style="margin:0 2px 10px">${planB ? 'Plan B: switch to it during a match from Tactics. It has its own familiarity, which grows when you use it.' : 'Plan A starts every match. Set up a Plan B to switch to during a match (a chase, or shutting up shop).'}${planB ? ` <button class="btn sm" data-act="swapPlans">Make Plan B the starting plan</button>` : ''}</div>${
+        planB
+          ? `<div class="chips" style="margin:-4px 0 10px;flex-wrap:wrap"><span class="chip-lbl">Suggest it before</span>${Object.entries(
+              W.PLAN_WHEN,
+            )
+              .map(
+                ([k, label]) =>
+                  `<button class="chip ${B && B.when === k ? 'on' : ''}" style="min-height:44px" data-act="planWhen" data-v="${k}">${label}</button>`,
+              )
+              .join('')}</div>`
+          : ''
+      }${S().user.swapBack ? '<div class="warnline" style="margin-bottom:10px">The next match starts with Plan B, shown here as Plan A until it is over.</div>' : ''}`;
     return `${natCtx() ? '' : plans}<div class="chips">${Object.keys(D.FORMATIONS)
       .map(
         (f) => `<button class="chip ${T.formation === f ? 'on' : ''}" data-act="formation" data-v="${f}">${f}</button>`,
@@ -1741,7 +1757,14 @@
     UI.save();
     UI.render();
   };
+  UI.acts.planWhen = (d) => {
+    const B = W.secondTactic();
+    B.when = B.when === d.v ? '' : d.v;
+    UI.save();
+    UI.render();
+  };
   UI.acts.swapPlans = () => {
+    delete S().user.swapBack; // (a permanent swap replaces the one-match one)
     W.swapTactics();
     UI._planB = false;
     UI.save();
@@ -2051,6 +2074,14 @@
           : `<div class="warnline">On loan at ${esc(CL(p.clubId).name)} from ${esc(CL(p.loan.from).name)} until the end of the season.</div>`
         : '';
     // what is driving his mood, each reason with its size
+    // what can be done about a reason: talk it over, or a new deal for what money and time on it would mend
+    const MOOD_ACT = { time: 'talk', form: 'talk', promise: 'talk', away: 'talk', contract: 'renew', pay: 'renew' };
+    const moodButton = (f) => {
+      const act = f.d < 0 && MOOD_ACT[f.k];
+      if (!act) return '';
+      if (act === 'talk' && !FM.People.canTalk(p)) return '<span class="tiny dim">Talked lately</span>';
+      return `<button class="btn sm" style="min-height:44px" data-act="${act}" data-id="${p.id}">${act === 'talk' ? 'Talk' : 'Renew'}</button>`;
+    };
     const moodCard = () => {
       const fs = FM.People.moodFactors(p);
       return `<div class="card"><div class="row"><div class="h3 grow">Mood</div><span class="small">${UI.moodFace(W.moraleLabel(p.morale)[1])} ${W.moraleLabel(p.morale)[0]}</span></div>${
@@ -2058,11 +2089,11 @@
           ? fs
               .map(
                 (f) =>
-                  `<div class="row small" style="padding:5px 0;border-top:1px solid var(--line)"><span class="grow">${esc(f.t)}</span><b style="color:var(--${f.d > 0 ? 'good' : 'bad'})">${f.d > 0 ? '+' : '−'}${Math.abs(f.d)}</b></div>`,
+                  `<div class="row small" style="padding:5px 0;border-top:1px solid var(--line)"><span class="grow">${esc(f.t)}</span><b style="color:var(--${f.d > 0 ? 'good' : 'bad'})">${f.d > 0 ? '+' : '−'}${Math.abs(f.d)}</b>${moodButton(f)}</div>`,
               )
               .join('')
           : '<div class="small dim" style="margin-top:6px">Nothing in particular: he is settled.</div>'
-      }<div class="tiny dim" style="margin-top:6px">The biggest things moving his mood, with a rough size. Promises and minutes are where you can act.</div></div>`;
+      }<div class="tiny dim" style="margin-top:6px">The biggest things moving his mood, with a rough size.</div></div>`;
     };
     // this season so far comes first, a row for each club he has played for in it (a mid-season move gets two), then the
     // finished seasons, newest first
@@ -2104,6 +2135,37 @@
         fullRows.reduce((t, h) => t + h.g, 0),
       );
     const posName = (k) => (D.POS_NAME[k] || k).toLowerCase();
+    // how his ability has moved: the end of each season on record, then a point a month, ending today
+    const devCard = () => {
+      const days = (S().calendar && S().calendar.length) || 365;
+      const ends = new Map((p.history || []).filter((h) => h.ca && h.y < S().year).map((h) => [h.y, h.ca]));
+      const pts = [
+        ...[...ends].map(([y, ca]) => ({ x: y + 1, y, ca })),
+        ...[...(p.devLog || []), [S().year, S().day, p.ca]].map(([y, d, ca]) => ({ x: y + d / days, y, ca })),
+      ].sort((a, b) => a.x - b.x);
+      const head = (note) => `<div class="row"><div class="h3 grow">Development</div>${note}</div>`;
+      if (pts.length < 3)
+        return `<div class="card">${head('')}<div class="small dim" style="margin-top:6px">A point is added each month, and the line appears after a couple.</div></div>`;
+      const a = pts[0],
+        b = pts[pts.length - 1],
+        // the heading speaks of the last year, not the whole career: a veteran in decline is not "improving"
+        change = b.ca - (pts.filter((q) => q.x <= b.x - 0.9).pop() || a).ca,
+        lo = Math.min(...pts.map((q) => q.ca)),
+        hi = Math.max(...pts.map((q) => q.ca)),
+        mid = (lo + hi) / 2,
+        half = Math.max(5, (hi - lo) / 2 + 1);
+      const X = (q) => Math.round((6 + ((q.x - a.x) / (b.x - a.x || 1)) * 308) * 10) / 10,
+        Y = (q) => Math.round((48 - ((q.ca - mid) / half) * 40) * 10) / 10;
+      const word = change >= 1 ? 'Up on a year ago' : change <= -1 ? 'Down on a year ago' : 'Level with a year ago';
+      const season = (y) => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
+      return `<div class="card">${head(`<span class="small b">${word}</span>`)}
+        <svg viewBox="0 0 320 96" role="img" aria-label="Ability since ${season(a.y)}: ${word.toLowerCase()}" style="width:100%;height:auto;margin-top:8px;display:block">
+          ${[8, 48, 88].map((y) => `<line x1="6" x2="314" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="1"/>`).join('')}
+          <polyline points="${pts.map((q) => `${X(q)},${Y(q)}`).join(' ')}" fill="none" stroke="var(--acc2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+          <circle cx="${X(b)}" cy="${Y(b)}" r="4.5" fill="var(--acc2)" stroke="var(--card)" stroke-width="2"/>
+        </svg>
+        <div class="row tiny" style="margin-top:6px"><span class="grow"><span class="dim">${season(a.y)}</span> ${C.starText(a.ca, p.pos)}</span><span><span class="dim">Now</span> ${C.starText(b.ca, p.pos)}</span></div></div>`;
+    };
     const posCard = p.posLog
       ? `<div class="card"><div class="h3">Positions</div>${p.posLog
           .slice()
@@ -2114,7 +2176,7 @@
           )
           .join('')}</div>`
       : '';
-    const secCareer = `${UI.seasonsCard(p, history)}
+    const secCareer = `${own ? devCard() : ''}${UI.seasonsCard(p, history)}
       ${UI.careerCard(p, history)}
       <div class="card"><div class="h3">Career</div><div class="row small" style="margin:8px 0"><span class="grow muted">Total</span><b>${U.plural(careerApps, 'game')} · ${p.pos === 'GK' ? gkSheets(p) : `${U.plural(careerGoals, 'goal')}`}</b></div>
         ${p.career.spells
@@ -4870,6 +4932,7 @@
       ${UI.textSizeCard()}
       ${UI.installCard()}
       <div class="card"><div class="row"><div class="grow"><div class="h3">Save slot ${UI.slot}</div><div class="small dim">Autosaves after every matchday and whenever you leave the app · ${esc(FM.Save.backend())}</div></div><button class="btn sm" data-act="saveNow">Save now</button></div>
+        ${timedSave ? `<div class="tiny dim" style="margin-top:8px;line-height:1.5">Last timed save: ${esc(UI.saveTiming(timedSave))}.</div>` : ''}
         <div class="row" style="gap:8px;margin-top:12px"><button class="btn sm grow" data-act="exportSave">▲ Export backup</button><button class="btn sm grow" data-act="importSave">▼ Import backup</button></div>
         <div class="tiny dim" style="margin-top:8px;line-height:1.5">${backupLine(s)} A backup is one compressed .touchline file. Keep it somewhere safe, or move your career to another device.</div></div>
       <div class="card"><div class="row"><div class="grow"><div class="h3">Edit the world</div><div class="small dim" style="margin-top:4px;line-height:1.5">Fix a name, a rating or a colour in the world you are playing, one at a time or in bulk (players, clubs, prize money, youth ratings). A change takes effect at once, and nothing marks the save. Every player and club sheet has an Edit button too. Switch it off to play without the temptation.</div></div><div class="seg" style="width:120px"><button class="${!s.settings.noLiveEdit ? 'on' : ''}" data-act="setFlag" data-k="noLiveEdit" data-v="0">On</button><button class="${s.settings.noLiveEdit ? 'on' : ''}" data-act="setFlag" data-k="noLiveEdit" data-v="1">Off</button></div></div>
@@ -4918,8 +4981,26 @@
     UI.save();
     UI.render();
   };
+  // "Save now" packs afresh and says how long it took, so a player (or a bug report) has a real figure for their phone
+  const secs = (ms) => `${(ms / 1000).toFixed(1)} s`;
+  UI.saveTiming = (t) =>
+    `${secs(t.pack + t.store)} (packing ${secs(t.pack)}, storing ${secs(t.store)}) for ${Math.max(1, Math.round(t.size / 1e6))} MB`;
+  let timedSave = null;
   UI.acts.saveNow = () => {
-    if (UI.save(true)) UI.toast('Saved');
+    if (UI.simBusy) return UI.toast('The days are still being played: try again in a moment');
+    UI.toast('Saving…', 60000);
+    // (a moment for the message to show: packing holds the screen)
+    setTimeout(async () => {
+      try {
+        await FM.Save.write(UI.slot, FM.S);
+        timedSave = FM.Save.last;
+        UI.toast(`Saved in ${UI.saveTiming(timedSave)}`, 8000);
+        UI.render();
+      } catch (e) {
+        console.warn('save failed', e);
+        UI.toast(`Could not save: ${(e && e.message) || 'storage full?'}`, 8000);
+      }
+    }, 60);
   };
   const backupLine = (s) => {
     const b = s.settings.lastBackup;

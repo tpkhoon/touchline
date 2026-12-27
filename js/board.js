@@ -96,6 +96,33 @@
       ccName: R.qualify && s.comps[R.qualify.to] ? s.comps[R.qualify.to].name : '',
     });
   };
+  // Looking ahead, for the season review: what the board will ask of the league, and the line of the side that stands
+  // furthest from the rest of the division (gap: points of ability against the average of that line there).
+  const LINES = { GK: 1, DEF: 4, MID: 3, ATT: 2 },
+    LINE_NAME = { GK: 'goalkeeping', DEF: 'defence', MID: 'midfield', ATT: 'attack' };
+  B.outlook = function (club) {
+    const comp = S().comps[club.comp];
+    const strength = (id, g) => {
+      const best = W.squad(id)
+        .filter((p) => !p.team && D.POS_GROUP[p.pos] === g)
+        .sort((a, b) => b.ca - a.ca)
+        .slice(0, LINES[g]);
+      return U.avg(best, (p) => p.ca) || 0;
+    };
+    const rivals = W.rivalsOf(comp, club.id).filter((id) => id !== club.id);
+    const gaps = Object.keys(LINES)
+      .map((g) => ({ g, gap: strength(club.id, g) - (U.avg(rivals, (id) => strength(id, g)) || 0) }))
+      .sort((a, b) => a.gap - b.gap);
+    const low = gaps[0],
+      high = gaps[gaps.length - 1];
+    const note =
+      low.gap <= -3
+        ? `The gap to close: your ${LINE_NAME[low.g]} is behind the division's average.`
+        : high.gap >= 3
+          ? `Your strength is the ${LINE_NAME[high.g]}, ahead of the division's average. Build on it.`
+          : 'No line stands out either way: keeping the squad together matters most.';
+    return { aim: leagueDemand(club), note };
+  };
   // Cup demands: added when the club is in the competition (the draw comes after the season's first day)
   const cupDemands = function (club) {
     const s = S(),

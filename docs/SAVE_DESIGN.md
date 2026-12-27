@@ -54,7 +54,7 @@ Change detection keeps one hash per player and per section from the last write (
 
 ## Steps
 
-0. **Measure first.** Time pack, compress and write separately on a real Android phone, on a quiet machine. Stop here if a save is within budget.
+0. **Measure first.** Time pack, compress and write separately on a real Android phone, on a quiet machine. Stop here if a save is within budget. Settings → Save now reports the time taken, split into packing and storing (compressing and writing together).
 1. **Cheaper packing, no format change.** Measured, and not worth doing now (see below).
 2. **Read the new layout** (nothing writes it yet), with tests: apply changes, a missing part, a bad checksum, an old save.
 3. **Write it in the browser**, with a test that plays many days and compares loading the changes against a full save, field by field.

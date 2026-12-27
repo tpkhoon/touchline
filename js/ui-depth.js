@@ -28,15 +28,21 @@
   // Is he a player for this position: his own, or one he plays at home (accomplished or better)
   const covers = (p, t) => (t === 'GK' ? p.pos === 'GK' : p.pos !== 'GK' && W.fitAt(p, t) >= 0.8);
   // Will he be gone for next season: a contract that ends this year, a loan that goes back, a player who will be 37
-  const leaves = (p) => (p.loan && !W.isUser(p.loan.from)) || (!p.loan && p.contract <= S().year) || W.age(p) + 1 >= 37;
+  const leaves = (p) =>
+    p.retiring === S().year ||
+    (p.loan && !W.isUser(p.loan.from)) ||
+    (!p.loan && p.contract <= S().year) ||
+    W.age(p) + 1 >= 37;
   const why = (p) =>
-    p.loan && !W.isUser(p.loan.from)
-      ? 'loan ends'
-      : !p.loan && p.contract <= S().year
-        ? 'contract ends'
-        : W.age(p) + 1 >= 37
-          ? 'retiring'
-          : '';
+    p.retiring === S().year
+      ? 'retiring'
+      : p.loan && !W.isUser(p.loan.from)
+        ? 'loan ends'
+        : !p.loan && p.contract <= S().year
+          ? 'contract ends'
+          : W.age(p) + 1 >= 37
+            ? 'retiring'
+            : '';
 
   // The plan: for each position the formation uses, who covers it and how deep that is (this season, or next)
   UI.depthPlan = function (c, T, next) {

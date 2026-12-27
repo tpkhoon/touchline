@@ -2071,6 +2071,262 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
   }
 }
 
+// ---- what your player thinks of a bid
+{
+  const M = FM.Market;
+  const was = {
+    S: FM.S,
+    age: FM.W.age,
+    appeal: M.appeal,
+    st: FM.Contracts.expectedStatus,
+    wd: FM.Transfers.wageDemand,
+  };
+  try {
+    const home = { id: 'h', nat: 'ENG', rep: 80, comp: 'top' },
+      near = { id: 'n', nat: 'ENG', rep: 74, comp: 'top' },
+      low = { id: 'l', nat: 'ENG', rep: 50, comp: 'third' };
+    FM.S = { clubs: { h: home, n: near, l: low }, comps: { top: { tier: 1 }, third: { tier: 3 } } };
+    FM.W.age = (p) => p.age;
+    FM.Contracts.expectedStatus = () => 'regular';
+    FM.Transfers.wageDemand = () => 1000;
+    let time = 0;
+    M.appeal = (p, c) => ({
+      league: 0,
+      club: 0,
+      time: c === home ? 0 : time,
+      money: 0,
+      home: 0,
+      identity: 0,
+      manager: 0,
+    });
+    const p = { clubId: 'h', age: 26, ca: 75, wage: 1000 };
+    eq(M.moveStance(p, near).k, 'keen', 'a move much like home is taken');
+    time = -3;
+    eq(M.moveStance(p, near), { k: 'doubt', why: 'he expects he would play less' }, 'doubt names the biggest reason');
+    eq(M.moveStance({ ...p, listed: true }, near).k, 'keen', 'a listed player goes');
+    eq(M.moveStance({ ...p, listed: true }, low).k, 'no', 'but not a long way down in his prime');
+    ok(M.refusesMove({ ...p, wantsOut: true }, low), 'and a flat no is a refusal every time');
+    eq(M.moveStance({ ...p, listed: true, age: 34 }, low).k, 'keen', 'an older player will drop down');
+  } finally {
+    FM.S = was.S;
+    FM.W.age = was.age;
+    M.appeal = was.appeal;
+    FM.Contracts.expectedStatus = was.st;
+    FM.Transfers.wageDemand = was.wd;
+  }
+}
+
+// ---- a veteran thinking of retiring
+{
+  const Pe = FM.People;
+  const was = {
+    S: FM.S,
+    club: FM.W.userClub,
+    squad: FM.W.squad,
+    age: FM.W.age,
+    name: FM.W.name,
+    short: FM.W.short,
+    chance: FM.Season.retireChance,
+    games: FM.Season.gamesPlayed,
+    desk: FM.Market.desk,
+    stay: FM.People.stayChance,
+  };
+  try {
+    const c = { id: 'c', fanMood: 50 };
+    const p = { id: 'p', clubId: 'c', morale: 60, contract: 2026, hid: { prof: 14 }, season: { apps: 8 } };
+    const desk = [];
+    FM.S = { year: 2026, day: 10, calendar: { length: 100 }, news: [], user: {} };
+    FM.W.userClub = () => c;
+    FM.W.squad = () => [p];
+    FM.W.age = () => 34;
+    FM.W.name = FM.W.short = () => 'Vet';
+    FM.Season.retireChance = () => 0.4;
+    FM.Season.gamesPlayed = () => 10;
+    FM.Market.desk = (n) => desk.push(n);
+    Pe.retireTalk();
+    eq(desk.length, 0, 'not early in the season');
+    FM.S.day = 70;
+    Pe.retireTalk();
+    Pe.retireTalk();
+    eq([desk.length, p.retireAsked], [1, 2026], 'he comes to you once');
+    ok(Pe.stayChance({ ...p, morale: 90 }) > Pe.stayChance({ ...p, morale: 20 }), 'a happy player is easier to keep');
+    Pe.stayChance = () => 1;
+    Pe.retireAnswer({}, 'stay', p);
+    eq([p.stayOn, p.contract], [2026, 2027], 'asked, he can stay a year, with the contract to match');
+    Pe.stayChance = () => 0;
+    Pe.retireAnswer({}, 'stay', p);
+    eq(p.retiring, 2026, 'or say no');
+  } finally {
+    FM.S = was.S;
+    FM.W.userClub = was.club;
+    FM.W.squad = was.squad;
+    FM.W.age = was.age;
+    FM.W.name = was.name;
+    FM.W.short = was.short;
+    FM.Season.retireChance = was.chance;
+    FM.Season.gamesPlayed = was.games;
+    FM.Market.desk = was.desk;
+    FM.People.stayChance = was.stay;
+  }
+}
+
+// ---- next season's outlook on the season review
+{
+  const was = { S: FM.S, rivalsOf: W.rivalsOf, squad: W.squad, expected: FM.Season.expectedPos };
+  try {
+    const squads = {};
+    const side = (id, def) =>
+      (squads[id] = ['GK', 'CB', 'CB', 'CB', 'CB', 'CM', 'CM', 'CM', 'ST', 'ST'].map((pos) => ({
+        pos,
+        ca: pos === 'CB' ? def : 60,
+      })));
+    side('me', 50);
+    side('b', 60);
+    side('c', 60);
+    W.squad = (id) => squads[id];
+    W.rivalsOf = () => ['me', 'b', 'c'];
+    FM.Season.expectedPos = () => 3;
+    FM.S = { comps: { L: { id: 'L', name: 'League', rules: { relegate: { n: 1 } } } } };
+    const o = FM.Board.outlook({ id: 'me', comp: 'L' });
+    ok(/defence is behind/.test(o.note), 'the outlook names the line that trails the division');
+    eq(o.aim.id, 'pos', 'and carries the league aim');
+    side('me', 70);
+    ok(/strength is the defence/.test(FM.Board.outlook({ id: 'me', comp: 'L' }).note), 'or the one that leads it');
+  } finally {
+    FM.S = was.S;
+    W.rivalsOf = was.rivalsOf;
+    W.squad = was.squad;
+    FM.Season.expectedPos = was.expected;
+  }
+}
+
+// ---- Plan B suggested for a kind of opponent
+{
+  const was = { S: FM.S, club: W.userClub };
+  try {
+    const at = (when, x) => W.planFits(when, { press: 'Balanced', home: true, gap: 0, ...x });
+    ok(at('press', { press: 'High Press' }) && !at('press', {}), 'a high-press mark fits only a pressing side');
+    ok(at('tough', { home: false, gap: 4 }) && !at('tough', { gap: 4 }), 'tough away needs the away leg');
+    ok(at('weak', { gap: -6 }) && !at(undefined, { gap: -6 }), 'and an unmarked plan is never offered');
+    W.userClub = () => null;
+    FM.S = { user: { tactic: { formation: 'a', capt: 'p' }, tactic2: { formation: 'b' } } };
+    W.startWithPlanB();
+    W.startWithPlanB();
+    eq([FM.S.user.tactic.formation, FM.S.user.tactic.capt], ['b', 'p'], 'Plan B starts, keeping the captain');
+    W.restorePlan();
+    W.restorePlan();
+    eq([FM.S.user.tactic.formation, FM.S.user.swapBack], ['a', undefined], 'and Plan A returns once');
+  } finally {
+    FM.S = was.S;
+    W.userClub = was.club;
+  }
+}
+
+// ---- stories that carry on over a run of results
+{
+  const St = FM.Stories;
+  const was = { S: FM.S, add: FM.News.add };
+  try {
+    const seen = [];
+    FM.News.add = (n) => seen.push(n);
+    FM.S = { year: 2026, day: 1, user: {} };
+    const club = { id: 'c', name: 'Town', boardConf: 50 };
+    [...'LWLL'].forEach((x) => St.narrative(x, club));
+    eq(
+      seen.map((n) => n.title),
+      ['Rough patch for Town'],
+      'three defeats in four starts a story',
+    );
+    St.narrative('L', club);
+    eq(seen.length, 3, 'it peaks with a headline and a question');
+    FM.S.user.run.arc.said = 'backed';
+    ['L', 'L', 'L'].forEach((x) => St.narrative(x, club));
+    eq([FM.S.user.run.arc.stage, club.boardConf], [3, 47], 'then your job is the story');
+    St.narrative('W', club);
+    St.narrative('W', club);
+    ok(FM.S.user.run.arc === null, 'two wins end it');
+    ok(/stood by your players/.test(seen[seen.length - 1].body), 'and your answer is remembered');
+    seen.length = 0;
+    FM.S = { year: 2027, day: 1, user: FM.S.user };
+    [...'WWDWW'].forEach((x) => St.narrative(x, club));
+    eq(
+      seen.map((n) => n.title),
+      ['Town are flying'],
+      'a winning run is a story too, and a new season starts clean',
+    );
+    St.narrative('L', club);
+    eq([seen.length, FM.S.user.run.arc], [1, null], 'a short burst ends without a headline');
+    seen.length = 0;
+    FM.S = { year: 2028, day: 1, user: FM.S.user };
+    [...'WWDWWWW'].forEach((x) => St.narrative(x, club));
+    St.narrative('L', club);
+    ok(/run is over/.test(seen[seen.length - 1].title), 'a long unbeaten run gets its ending');
+  } finally {
+    FM.S = was.S;
+    FM.News.add = was.add;
+  }
+}
+
+// ---- the development graph's points
+{
+  const was = FM.S;
+  try {
+    FM.S = { year: 2026, day: 4 };
+    const p = { ca: 60.04 };
+    FM.Season.logGrowth(p);
+    FM.S.day = 20;
+    FM.Season.logGrowth(p);
+    FM.S.day = 36;
+    p.ca = 61;
+    FM.Season.logGrowth(p);
+    FM.S = { year: 2027, day: 0 };
+    FM.Season.logGrowth(p);
+    eq(
+      p.devLog,
+      [
+        [2026, 4, 60],
+        [2026, 36, 61],
+        [2027, 0, 61],
+      ],
+      'a point a month, and one as a new season starts',
+    );
+  } finally {
+    FM.S = was;
+  }
+}
+
+// ---- changing the terms of a loan offer
+{
+  const T = FM.Transfers;
+  const was = { S: FM.S, own: FM.W.ownPlayer, open: FM.Season.windowOpen, done: T.completeBid };
+  try {
+    FM.S = { players: { p: { id: 'p', wage: 1000, value: 1e6 } }, clubs: { b: { id: 'b', name: 'B', budget: 1e6 } } };
+    FM.W.ownPlayer = () => true;
+    FM.Season.windowOpen = () => true;
+    T.completeBid = (n) => ((n.data.status = 'accepted'), 'Done.');
+    const offer = () => ({ data: { pid: 'p', from: 'b', status: 'open', loan: { share: 0.6, starts: true, buy: 0 } } });
+    let n = offer();
+    ok(T.negotiateLoan(n, { share: 0.7, fee: 1e4 }).done, 'a modest ask is agreed');
+    eq([n.data.loan.share, n.data.loan.fee], [0.7, 1e4], 'at the terms asked');
+    n = offer();
+    T.negotiateLoan(n, { share: 1, fee: 3e4 });
+    ok(n.data.status === 'open' && n.data.loan.final, 'a big ask gets a final offer');
+    ok(n.data.loan.share > 0.6 && n.data.loan.share < 1, 'part of the way on wages');
+    T.negotiateLoan(n, { share: 1, fee: 5e4 });
+    eq(n.data.status, 'withdrawn', 'pushing past the final offer ends it');
+    n = offer();
+    T.negotiateLoan(n, { share: 1, fee: 5e5 });
+    eq([n.data.status, n.data.angry], ['open', 1], 'far too much is refused first');
+    T.negotiateLoan(n, { share: 1, fee: 5e5 });
+    eq(n.data.status, 'withdrawn', 'and then they pull out');
+  } finally {
+    FM.S = was.S;
+    FM.W.ownPlayer = was.own;
+    FM.Season.windowOpen = was.open;
+    T.completeBid = was.done;
+  }
+}
+
 // ---- the roll of a competition: titles by club and the longest run
 {
   const year = (y, w) => ({ year: y, label: String(y), comps: { L: { champion: w } } });

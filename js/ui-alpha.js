@@ -43,7 +43,7 @@
       ${clauses.length ? `<div style="margin-top:6px">${clauses.map((x) => `<span class="trait">${esc(x)}</span>`).join('')}</div>` : '<div class="tiny dim" style="margin-top:6px">No clauses.</div>'}
       <div class="row small" style="margin-top:8px"><span class="grow muted">Agent</span><b data-nolink>${UI.ico(ag.icon)} ${esc(ag.name)}</b></div><div class="tiny dim">${esc(ag.firm)} · ${esc(ag.style)} — ${esc(ag.desc)}</div>
       ${open.length ? `<div class="h3" style="margin-top:10px">Promises</div>${open.map((x) => `<div class="row small" style="margin-top:4px"><span>${UI.ico('handshake')}</span><span class="grow">${esc(Pe.PROMISE[x.type].label)}</span><span class="dim tiny">${esc(Pe.PROMISE[x.type].desc(x))}</span>${Pe.canRenegotiate(x) ? `<button class="btn sm" data-act="renegotiate" data-id="${x.id}" aria-label="New deadline">New deadline</button>` : ''}</div>`).join('')}` : ''}
-      ${p.wantsOut ? '<div class="warnline" style="margin-top:8px">He wants to leave the club.</div>' : ''}</div>`;
+      ${p.wantsOut ? '<div class="warnline" style="margin-top:8px">He wants to leave the club.</div>' : ''}${p.retiring === S().year ? '<div class="warnline" style="margin-top:8px">He retires at the end of the season.</div>' : ''}</div>`;
     return (
       base.replace(
         '<div class="row pbtns" style="gap:6px;margin-bottom:12px;flex-wrap:wrap">',
@@ -132,6 +132,7 @@
   UI.acts.renew = (d) => {
     const p = P(d.id),
       c = club();
+    if (p.retiring === S().year) return UI.toast(`${W.short(p)} is retiring at the end of the season.`);
     UI._offer = { pid: p.id, mode: 'renew', fee: 0, terms: Co.defaultTerms(p, c, 'renew') };
     UI.offerSheet();
   };

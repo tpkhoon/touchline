@@ -721,8 +721,12 @@
   let queue = Promise.resolve();
   Sv.pending = 0;
   // packed: an already-packed save string for S (the simulation worker prepares one)
+  // Sv.last: how long the last write took, in ms: packing (null when the text came ready) and storing (the app compresses there too)
+  Sv.last = null;
   Sv.write = function (slot, S, packed) {
+    const began = Date.now();
     const json = packed || Sv.pack(S);
+    const pack = packed ? null : Date.now() - began;
     const m0 = Sv.meta(S),
       prev = Sv.metaOf(slot);
     if (prev && prev.label) m0.label = prev.label; // (the name the player gave the save stays through every save)
@@ -735,16 +739,20 @@
     Sv.pending++;
     const job = queue.then(async () => {
       const st = Sv.store();
+      const from = Date.now(); // (after any write queued ahead of this one)
+      const timed = () => (Sv.last = { pack, store: Date.now() - from, size: json.length });
       try {
         await st.put(KEY(slot), json);
         await st.put(META(slot), meta);
         ls.del(KEY(slot)); // an old localStorage copy is now stale
         stored();
+        timed();
         return true;
       } catch (e) {
         // No IndexedDB (private mode) or the file write failed: fall back to localStorage
         if (ls.set(KEY(slot), json)) {
           stored();
+          timed();
           return true;
         }
         throw e;

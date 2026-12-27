@@ -158,13 +158,103 @@
   };
 
   // ---------- Counter-bids for your players ----------
+  // What the player thinks of the move, said before a fee is haggled over
+  UI.stanceLine = (n) => {
+    const p = S().players[n.data.pid],
+      buyer = S().clubs[n.data.from];
+    if (!p || !buyer || n.data.loan) return '';
+    const st = M.moveStance(p, buyer);
+    const [tone, text] =
+      st.k === 'keen'
+        ? ['good', `${W.short(p)} would go.`]
+        : st.k === 'doubt'
+          ? ['warn', `${W.short(p)} has doubts: ${st.why}.`]
+          : ['bad', `${W.short(p)} will not go: ${st.why}.`];
+    return `<div class="small" style="margin-top:8px;color:var(--${tone})">${esc(text)}</div>`;
+  };
   UI.bidButtons = (n) =>
     n.data.loan
-      ? `<div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><button class="btn sm pri" data-act="bid" data-id="${n.id}" data-v="1">Accept the loan</button>${n.data.loan.starts ? `<button class="btn sm" data-act="bid" data-id="${n.id}" data-v="2">Accept with guaranteed minutes</button>` : ''}<button class="btn sm" data-act="bid" data-id="${n.id}" data-v="0">Turn it down</button><span class="grow"></span><button class="btn sm" data-act="player" data-id="${n.data.pid}">View</button></div>`
-      : (n.data.deal
+      ? `<div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><button class="btn sm pri" data-act="bid" data-id="${n.id}" data-v="1">Accept the loan</button>${n.data.loan.starts ? `<button class="btn sm" data-act="bid" data-id="${n.id}" data-v="2">Accept with guaranteed minutes</button>` : ''}<button class="btn sm" data-act="loanNeg" data-id="${n.id}">Change terms…</button><button class="btn sm" data-act="bid" data-id="${n.id}" data-v="0">Turn it down</button><span class="grow"></span><button class="btn sm" data-act="player" data-id="${n.data.pid}">View</button></div>`
+      : UI.stanceLine(n) +
+        (n.data.deal
           ? `<div class="tiny" style="margin-top:8px">Paid as ${esc(M.describeDeal(n.data.fee, n.data.deal))}</div>`
           : '') +
         `<div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><button class="btn sm pri" data-act="bid" data-id="${n.id}" data-v="1">Accept ${U.money(n.data.fee)}</button>${[1.15, 1.3].map((m) => `<button class="btn sm" data-act="bidCounter" data-id="${n.id}" data-v="${m}">Ask ${U.money(U.roundMoney(n.data.fee * m))}</button>`).join('')}<button class="btn sm" data-act="bidNeg" data-id="${n.id}">Negotiate…</button><button class="btn sm" data-act="bid" data-id="${n.id}" data-v="0">Reject</button><span class="grow"></span><button class="btn sm" data-act="player" data-id="${n.data.pid}">View</button></div>`;
+  // ---------- Changing the terms of a loan offer for your player ----------
+  UI.acts.loanNeg = (d) => {
+    const n = S().news.find((x) => x.id === d.id);
+    if (!n || n.data.status !== 'open') return;
+    const l = n.data.loan;
+    UI._loan = { nid: n.id, share: l.share, fee: l.fee || 0, drop: 0, clause: l.clause ? 1 : 0, msg: '' };
+    UI.loanNegSheet();
+  };
+  UI.loanNegSheet = function () {
+    const g = UI._loan,
+      n = S().news.find((x) => x.id === g.nid);
+    if (!n) return;
+    const l = n.data.loan,
+      p = P(n.data.pid),
+      buyer = S().clubs[n.data.from];
+    const chips = (k, opts) =>
+      `<div class="chips" style="flex-wrap:wrap;margin-top:6px">${opts.map(([v, t]) => `<button class="chip ${Math.abs(g[k] - v) < 1e-9 ? 'on' : ''}" data-act="loanSet" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div>`;
+    const pct = (x) => `${Math.round(x * 100)}%`;
+    const shares = [
+      ...new Set([l.share, l.share + 0.1, l.share + 0.2, 1].map((x) => Math.min(1, Math.round(x * 20) / 20))),
+    ]
+      .filter((x) => x >= l.share - 1e-9)
+      .map((x) => [x, pct(x)]);
+    const had = l.fee || 0;
+    const fees = [...new Set([had, ...[0.01, 0.03, 0.05].map((m) => U.roundMoney(p.value * m))])]
+      .filter((x) => x >= had)
+      .sort((a, b) => a - b)
+      .map((x) => [x, x ? U.money(x) : 'None']);
+    const html = `<div class="row">${C.pos(p)}<div class="grow b">${esc(W.name(p))} <span class="dim small">${W.age(p)}</span></div>${C.crest(buyer, 26)}</div>
+      <div class="warnline" style="margin-top:10px">${esc(buyer.name)} offer to pay <b>${pct(l.share)}</b> of his wages${had ? `, a <b>${U.money(had)}</b> loan fee` : ''}${l.buy ? `, with an option to buy for <b>${U.money(l.buy)}</b>` : ''}.</div>
+      <div class="h3" style="margin-top:12px">Wages they pay</div>${chips('share', shares)}
+      <div class="h3" style="margin-top:12px">Loan fee</div>${chips('fee', fees)}
+      ${
+        l.buy
+          ? `<div class="h3" style="margin-top:12px">Option to buy</div>${chips('drop', [
+              [0, 'Keep it'],
+              [1, 'Remove it'],
+            ])}`
+          : ''
+      }${
+        l.starts
+          ? `<div class="h3" style="margin-top:12px">Guaranteed minutes</div>${chips('clause', [
+              [0, 'Not written in'],
+              [1, 'Write it in'],
+            ])}`
+          : ''
+      }
+      <div class="tiny dim" style="margin-top:8px">A club that sees him as a starter has more room to move. Ask for far too much and they may walk away.</div>
+      ${g.msg ? `<div class="reply" style="margin-top:12px">${esc(g.msg)}</div>` : ''}
+      <div class="row" style="gap:8px;margin-top:14px"><button class="btn pri grow" data-act="loanSend">Send terms</button><button class="btn grow" data-act="bid" data-id="${n.id}" data-v="1">Accept their offer</button></div>`;
+    if (document.querySelector('.sheet-wrap .loan-sheet')) UI.refreshSheet(`<div class="loan-sheet">${html}</div>`);
+    else UI.sheet(`<div class="loan-sheet">${html}</div>`, { title: 'Loan terms' });
+  };
+  UI.acts.loanSet = (d) => {
+    UI._loan[d.k] = +d.v;
+    UI.loanNegSheet();
+  };
+  UI.acts.loanSend = () => {
+    const g = UI._loan,
+      n = S().news.find((x) => x.id === g.nid);
+    if (!n) return;
+    const r = FM.Transfers.negotiateLoan(n, g);
+    n.reply = r.msg;
+    UI.save();
+    if (r.done || n.data.status !== 'open') {
+      UI.closeAllSheets();
+      UI.toast(r.msg, 4500);
+      UI.render();
+      return;
+    }
+    // their answer becomes the new offer on the sheet
+    Object.assign(g, { share: n.data.loan.share, fee: n.data.loan.fee || 0, drop: 0, msg: r.msg });
+    UI.loanNegSheet();
+    UI.render();
+  };
   // ---------- Negotiating a bid for your player ----------
   UI.acts.bidNeg = (d) => {
     const n = S().news.find((x) => x.id === d.id);

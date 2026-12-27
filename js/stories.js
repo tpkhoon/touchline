@@ -253,7 +253,7 @@
         `Job done for ${club.name}`,
       ]);
     else if (lost && ga - gf >= 3)
-      h = U.pick([`Crisis talks? ${club.name} thrashed by ${opp.name}`, `${club.name} humbled ${score}`]);
+      h = U.pick([`Alarm bells? ${club.name} thrashed by ${opp.name}`, `${club.name} humbled ${score}`]);
     else if (lost)
       h = U.pick([`${club.name} fall to ${opp.name}`, `Frustration for ${mgr} as ${club.name} lose again`]);
     else h = U.pick([`Honours even between ${club.name} and ${opp.name}`, `${club.name} held by ${opp.name}`]);
@@ -560,6 +560,7 @@
               ],
       });
     }
+    if (W.isUser(club.id)) St.narrative(won ? 'W' : lost ? 'L' : 'D', club);
   };
 
   // Journalists' questions for the moment you're in. Each returns { body, pid?, choices } or null.
@@ -779,6 +780,102 @@
       pid: p.id,
     });
   };
+  // ---------- stories that carry on ----------
+  // A run of results becomes a story that rises, peaks and ends: a crisis (a rough patch, a crisis, your own job) or
+  // a winning run. At the peak the press ask about it, and your answer is quoted back when it is over.
+  const SAID = {
+    backed: 'You stood by your players',
+    blame: 'You took the blame on yourself',
+    demand: 'You demanded more of them in public',
+    title: 'You said this side could win it',
+    calm: 'You would not let anyone get carried away',
+  };
+  const ARC_Q = {
+    crisis: {
+      body: (c) => `The word around ${c.name} is crisis. What do you say to that?`,
+      choices: [
+        { said: 'backed', label: 'Stand by the players', fx: { morale: 4, board: -1 }, reply: 'The squad hear it.' },
+        { said: 'blame', label: 'It is on me', fx: { board: 1, fans: 3 }, reply: 'Honest, and it takes the heat off.' },
+        { said: 'demand', label: 'Demand more', fx: { morale: -3, board: 2 }, reply: 'A public warning.' },
+      ],
+    },
+    roll: {
+      body: (c) => `They are starting to talk about something special at ${c.name}. Are they right?`,
+      choices: [
+        { said: 'title', label: 'We can win it', fx: { morale: 3, fans: 4 }, reply: 'Bold. The fans love it.' },
+        { said: 'calm', label: 'One game at a time', fx: { board: 1 }, reply: 'Feet firmly on the ground.' },
+      ],
+    },
+  };
+  St.narrative = function (res, club) {
+    const S = FM.S,
+      u = S.user;
+    if (!u.run || u.run.club !== club.id || u.run.year !== S.year)
+      u.run = { club: club.id, year: S.year, r: [], arc: null };
+    const run = u.run,
+      r = run.r;
+    r.push(res);
+    if (r.length > 8) r.shift();
+    const count = (n, x) => r.slice(-n).filter((y) => y === x).length;
+    const head = (title, body) =>
+      FM.News.add({ type: 'headline', paper: U.pick(PAPERS), title, body, clubId: club.id });
+    const ask = (kind) =>
+      FM.News.add({
+        type: 'press',
+        arc: kind,
+        title: 'Press conference: the story of the week',
+        body: ARC_Q[kind].body(club),
+        clubId: club.id,
+        choices: ARC_Q[kind].choices.map((c) => ({ ...c })),
+      });
+    const arc = run.arc,
+      back = () => (arc.said ? ` ${SAID[arc.said]}.` : '');
+    if (!arc) {
+      if (r.length >= 4 && count(5, 'L') >= 3 && count(5, 'W') <= 1) {
+        run.arc = { kind: 'crisis', stage: 1 };
+        head(`Rough patch for ${club.name}`, `${count(5, 'L')} defeats in the last ${Math.min(5, r.length)}.`);
+      } else if (r.length >= 5 && count(5, 'W') >= 4 && !count(5, 'L')) {
+        run.arc = { kind: 'roll', stage: 1 };
+        head(`${club.name} are flying`, `${count(5, 'W')} wins in the last five.`);
+      }
+    } else if (arc.kind === 'crisis') {
+      if (count(2, 'W') === 2) {
+        head(
+          `${club.name} turn the corner`,
+          `Two wins in a row, and ${arc.stage === 1 ? 'the rough patch is over' : 'the talk of crisis stops'}.${back()}`,
+        );
+        run.arc = null;
+        run.r = r.slice(-2);
+      } else if (arc.stage === 1 && count(6, 'L') >= 4) {
+        arc.stage = 2;
+        head(`Crisis at ${club.name}`, `${count(6, 'L')} defeats in six, and the questions are getting louder.`);
+        ask('crisis');
+      } else if (arc.stage === 2 && count(8, 'L') >= 6) {
+        arc.stage = 3;
+        club.boardConf = U.clamp(club.boardConf - 3, 0, 100);
+        head(
+          `Manager under pressure at ${club.name}`,
+          `Six defeats in eight. The board are said to be watching closely.`,
+        );
+      }
+    } else {
+      if (res === 'L' || (r.length >= 2 && !count(2, 'W'))) {
+        // a short burst that never became a story ends without a headline
+        if (arc.stage > 1)
+          head(
+            `The run is over for ${club.name}`,
+            `${res === 'L' ? 'Beaten at last' : 'Two games without a win'}.${back()}${arc.said === 'title' ? ' Those words will be remembered.' : ''}`,
+          );
+        run.arc = null;
+        run.r = r.slice(-1);
+      } else if (arc.stage === 1 && r.length >= 7 && !count(7, 'L') && count(7, 'W') >= 5) {
+        arc.stage = 2;
+        head(`Something special at ${club.name}?`, `Unbeaten in seven.`);
+        ask('roll');
+      }
+    }
+  };
+
   St.preMatchPress = function () {
     const s = FM.S,
       c = W.employed() && W.userClub(),
@@ -820,6 +917,8 @@
       f = ch.fx;
     if (n.resolved) return;
     n.resolved = ch.label;
+    const run = FM.S.user.run;
+    if (n.arc && run && run.arc && run.arc.kind === n.arc) run.arc.said = ch.said; // (remembered for the story's end)
     const sq = W.squad(c.id);
     // what the answer did, in words after the reply: "fans +3, board −1"
     const eff = [],

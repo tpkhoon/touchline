@@ -1121,6 +1121,16 @@
   // A record of how a player's positions have changed, for his career: {y, from, to} when his own position moves,
   // {y, learned} when he has played another often enough to be comfortable there
   Sea.LOG_POS_FIT = 0.85;
+  // Your players' ability through time, for the graph on the profile: a point about once a month, ten years at most
+  Sea.GROWTH_GAP = 30;
+  Sea.logGrowth = function (p) {
+    const S = FM.S,
+      log = (p.devLog = p.devLog || []),
+      last = log[log.length - 1];
+    if (last && last[0] === S.year && S.day - last[1] < Sea.GROWTH_GAP) return;
+    log.push([S.year, S.day, Math.round(p.ca * 10) / 10]);
+    if (log.length > 120) log.shift();
+  };
   Sea.logPosition = (p, entry) => (p.posLog = p.posLog || []).push({ y: FM.S.year, ...entry });
   Sea.learnPositions = function (m) {
     for (const sd of m.sides) {
@@ -1410,6 +1420,7 @@
     if (today && today.type === 'league' && S.user && !S.user.sacked) S.digestSnap = FM.Matchday.snapshot();
     if (fx.intl) FM.Intl.applyFixture(fx, m);
     else Sea.apply(fx, m);
+    W.restorePlan(); // (Plan B was for this match only)
   };
   // A decision waiting in today's feed (stops a multi-day skip)
   // (an offer still unanswered on its last day stops the sim once more: it would lapse tomorrow)
@@ -1832,6 +1843,7 @@
       }
       const m = mine && userMatch ? userMatch : FM.quickSim(fx, !!fx.ko);
       Sea.apply(fx, m);
+      if (mine) W.restorePlan(); // (a skipped day plays your match here, not through applyUserMatch)
     }
     if (today && (today.type === 'intl' || today.type === 'tourn')) FM.Intl.afterDay(today);
     if (S.ntApps && FM.Intl.processApps) FM.Intl.processApps(); // (a federation's answer to an application)
@@ -1886,10 +1898,15 @@
     if (employed) {
       Sea.userMorale();
       FM.People.staffDebate();
+      FM.People.retireTalk();
     }
     if (S.day % 4 === 3) {
       const frac = 1 / Math.floor(S.calendar.length / 4);
-      Object.values(S.players).forEach((p) => !p.retired && Sea.develop(p, frac));
+      Object.values(S.players).forEach((p) => {
+        if (p.retired) return;
+        Sea.develop(p, frac);
+        if (employed && (W.ownPlayer(p) || (p.loan && W.isUser(p.loan.from)))) Sea.logGrowth(p);
+      });
     } // one year of growth per season, whatever its length
     if (employed) FM.Scouting.tick();
     if (Sea.windowOpen()) {
@@ -3280,7 +3297,9 @@
       p.flagMinutes = false;
       p.lastGrowth = 0;
       W.updateRep(p); // his name follows the season
-      if (Math.random() < Sea.retireChance(p)) return Sea.retire(p);
+      // what he told you in the season that has just ended holds; otherwise the usual odds
+      if (p.retiring === S.year - 1 || (p.stayOn !== S.year - 1 && Math.random() < Sea.retireChance(p)))
+        return Sea.retire(p);
       // a pre-contract agreed in the winter: he moves on a free now
       if (p.pre && FM.Market.completePre(p)) return W.refresh(p);
       delete p.preWarned;

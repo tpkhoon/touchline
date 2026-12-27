@@ -241,7 +241,9 @@
                   ? (nn, k) => FM.Board.answer(nn, k)
                   : n.kind === 'staff'
                     ? (nn, k, pp) => FM.People.staffAnswer(nn, k, pp)
-                    : () => ({ msg: '' })
+                    : n.kind === 'retire'
+                      ? (nn, k, pp) => FM.People.retireAnswer(nn, k, pp)
+                      : () => ({ msg: '' })
     )(n, ch.k, p);
     n.reply = r.msg;
     return r;
@@ -1104,12 +1106,35 @@
   };
   // A player you've agreed to sell can still say no: a move that looks worse than staying (a smaller club, less
   // football, no more money) is turned down unless he wants out
-  M.refusesMove = function (p, buyer) {
-    if (p.wantsOut || p.listed) return false;
+  // How one of your players takes a move to a bidding club, before you agree anything: keen, in doubt or a flat no, and the
+  // reason that weighs most. A player you have listed (or who wants out) goes readily, but not a long way down in his prime.
+  const STANCE_WHY = {
+    league: 'it is a weaker league',
+    club: 'it is a smaller club',
+    time: 'he expects he would play less',
+    money: 'the wages would not match',
+    home: 'he would be leaving his home country',
+    identity: 'the club does not appeal to him',
+    manager: 'he wants to keep working with you',
+  };
+  M.FAR_DOWN = 22; // points of reputation: a drop a good player under thirty-three will not take
+  M.moveStance = function (p, buyer) {
     const home = S().clubs[p.clubId];
-    const stay = total(M.appeal(p, home, p.wage, FM.Contracts.expectedStatus(p, home)));
-    const go = total(M.appeal(p, buyer, FM.Transfers.wageDemand(p, buyer), FM.Contracts.expectedStatus(p, buyer)));
-    return go < stay - 1.2 && Math.random() < 0.7;
+    const tier = (c) => (S().comps[c.comp] && S().comps[c.comp].tier) || 1;
+    const farDown = buyer.rep <= home.rep - M.FAR_DOWN || (buyer.nat === home.nat && tier(buyer) >= tier(home) + 2);
+    if (farDown && W.age(p) < 33 && p.ca >= W.levelFor(buyer.rep) + 8)
+      return { k: 'no', why: 'it is too big a step down' };
+    if (p.wantsOut || p.listed) return { k: 'keen', why: '' };
+    const here = M.appeal(p, home, p.wage, FM.Contracts.expectedStatus(p, home)),
+      there = M.appeal(p, buyer, FM.Transfers.wageDemand(p, buyer), FM.Contracts.expectedStatus(p, buyer));
+    if (total(there) >= total(here) - 1.2) return { k: 'keen', why: '' };
+    const worst = Object.keys(STANCE_WHY).sort((x, y) => there[x] - here[x] - (there[y] - here[y]))[0];
+    return { k: 'doubt', why: STANCE_WHY[worst] };
+  };
+  // (in doubt, he says no seven times in ten)
+  M.refusesMove = function (p, buyer) {
+    const st = M.moveStance(p, buyer);
+    return st.k === 'no' || (st.k === 'doubt' && Math.random() < 0.7);
   };
 
   // ---------- Deadline day, hour by hour ----------

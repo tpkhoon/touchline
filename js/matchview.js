@@ -167,6 +167,7 @@
         <div class="row small" style="margin-top:6px"><span class="grow dim">Danger man</span><b class="tap" data-act="player" data-id="${key.id}">${C.flag(key.nat)} ${esc(W.name(key))} (${key.pos})</b></div>${W.nickname(key) ? `<div class="tiny dim" style="text-align:right">known as &ldquo;${esc(W.nickname(key))}&rdquo;</div>` : ''}
         ${nt ? '' : `<div class="row small" style="margin-top:6px"><span class="grow dim">Set pieces</span><span style="text-align:right">${spRow || '<span class="dim">Needs an analytics department (level 1)</span>'}</span></div>${spReport}${spRow ? `<div class="row small" style="margin-top:6px"><span class="grow dim">Defends corners</span><b>${{ zonal: 'Zonal', man: 'Man-to-man' }[FM.Match.cornerHabit(opp)] || 'Mixed'}</b></div>` : ''}`}
         <div class="q" style="margin-top:10px;padding:10px 12px;background:var(--card2);border-radius:12px;font-size:13px;border-left:3px solid var(--acc2)"><b class="tiny dim" style="display:block">${esc(asst.fn + ' ' + asst.ln)} · Assistant</b>“${tip}”</div></div>
+      ${nt ? '' : MV.planCard(opp, home, xi, oppXI)}
       ${MV.predictedXI(opp, key)}
       ${MV.conditions(fx, me, opp, nt)}
       ${MV.restLine(fx, me, nt)}
@@ -187,6 +188,29 @@
       <div class="sh-foot"><button class="btn pri block" data-act="kickoff">▶︎ Watch live</button><button class="btn block" data-act="instant">Instant</button></div>`,
       { title: fx.po || (FM.S.comps[fx.comp] ? UI.cname(FM.S.comps[fx.comp]) : 'International') },
     );
+  };
+  // Plan B, offered when the opponent is the kind it was marked for
+  MV.planCard = function (opp, home, xi, oppXI) {
+    const u = FM.S.user,
+      level = (l) => U.avg(l.filter(Boolean), (p) => p.ca) || 0;
+    if (u.swapBack)
+      return `<div class="card"><div class="small"><b>This match starts with Plan B.</b> Plan A is back afterwards.</div><button class="btn block" style="margin-top:8px" data-act="planUndo">Start with Plan A instead</button></div>`;
+    const B = u.tactic2,
+      why = B && W.planFits(B.when, { press: opp.tactic.press, home, gap: level(oppXI) - level(xi) });
+    if (!why) return '';
+    return `<div class="card"><div class="small"><b>Plan B suits this one:</b> ${why}.</div><div class="tiny dim" style="margin-top:4px">${B.formation} · ${B.buildup} · ${B.press} · familiarity ${Math.round(B.fam ?? 40)}%</div><button class="btn block" style="margin-top:8px" data-act="planUse">Start with Plan B</button></div>`;
+  };
+  UI.acts.planUse = () => {
+    W.startWithPlanB();
+    UI.save();
+    UI.closeAllSheets();
+    MV.preview();
+  };
+  UI.acts.planUndo = () => {
+    W.restorePlan();
+    UI.save();
+    UI.closeAllSheets();
+    MV.preview();
   };
   // Things to check before kick-off: bans one card away, tired starters, contracts, lineup gaps
   MV.reminders = function (fx, xi, nt) {
@@ -1056,11 +1080,12 @@
     const seg = (k, vals) =>
       `<div class="seg" style="margin:6px 0 14px">${vals.map((v) => `<button class="${T[k] === v ? 'on' : ''}" data-act="mTac" data-k="${k}" data-v="${v}">${v.replace(' Press', '').replace(' Block', '')}</button>`).join('')}</div>`;
     const B = FM.S.user.tactic2,
+      other = FM.S.user.swapBack ? 'Plan A' : 'Plan B',
       planB =
         B && !sd.switched && sd.club.sim !== 'nation'
-          ? `<button class="btn block" style="margin-bottom:14px" data-act="mPlanB">Switch to Plan B · ${B.formation} · ${B.buildup} · ${B.press} (familiarity ${Math.round(B.fam ?? 40)}%)</button>`
+          ? `<button class="btn block" style="margin-bottom:14px" data-act="mPlanB">Switch to ${other} · ${B.formation} · ${B.buildup} · ${B.press} (familiarity ${Math.round(B.fam ?? 40)}%)</button>`
           : sd.switched
-            ? '<div class="tiny dim" style="margin-bottom:10px">Playing Plan B.</div>'
+            ? `<div class="tiny dim" style="margin-bottom:10px">Playing ${other}.</div>`
             : '';
     const html = `${planB}<div class="h3">Formation</div><div class="chips" style="margin:6px 0 4px;flex-wrap:wrap">${Object.keys(
       D.FORMATIONS,
@@ -1099,7 +1124,7 @@
     if (!B) return;
     if (MV.m.changeAt == null) MV.m.changeAt = MV.m.momentum.length;
     MV.m.switchTactic(sd, B);
-    MV.ticker(`Plan B: ${B.formation}, ${B.buildup}, ${B.press}`);
+    MV.ticker(`${FM.S.user.swapBack ? 'Plan A' : 'Plan B'}: ${B.formation}, ${B.buildup}, ${B.press}`);
     MV.tacticsSheet();
   };
   UI.acts.mInv = () => {

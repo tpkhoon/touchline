@@ -307,6 +307,11 @@
     UI.save();
     if (el) el.classList.toggle('on', !on);
   };
+  // The reason to start the next one: the board's aim for it and where the squad stands against the division
+  const outlookCard = (club) => {
+    const { aim, note } = FM.Board.outlook(club);
+    return `<div class="card"><div class="h3">Next season</div><div class="b" style="margin-top:8px">${esc(aim.text)}</div>${aim.minText ? `<div class="small muted">At the least: ${esc(aim.minText)}</div>` : ''}<div class="small" style="margin-top:8px">${esc(note)}</div></div>`;
+  };
   UI.seasonReview = function (sm) {
     const e = sm.entry;
     const c = e.user ? CL(e.user.club) : NOCLUB; // out of work all season: no club to review
@@ -318,6 +323,7 @@
       `<div class="hero" style="--c1:${U.heroShade(c.colors[0])};--c2:${U.heroShade(c.colors[1])}"><div class="tag">Season review · ${esc(e.label)}</div><div class="h1" style="margin:10px 0">${!e.user ? 'A season out of the dugout' : sm.trophies.length ? '' + esc(sm.trophies.join(' & ')) : `Finished ${U.ordinal(sm.userPos)}`}</div><div class="small" style="opacity:.9">${sm.promoted ? `▲ Promoted to the ${esc(S().comps[c.comp].name)}!` : sm.relegated ? '▼ Relegated. The rebuild starts now.' : esc(c.name)}</div></div>
       ${!e.user ? '<div class="small muted" style="margin:4px 2px 12px">The football world carried on without you. Your offers are on the Home tab.</div>' : ''}
       ${e.user ? `<div class="card"><div class="h3">Board verdict</div>${sm.objs.map((o) => `<div class="row small" style="margin-top:8px"><span>${o.ok || (o.promo && sm.promoted) ? '✓' : '✕'}</span><span class="grow">${esc(o.text)}</span></div>`).join('')}<div class="small muted" style="margin-top:10px">${sm.sacked ? 'The board have seen enough.' : 'Board confidence: ' + Math.round(c.boardConf) + '%'}</div></div>` : ''}
+      ${e.user && !sm.sacked && W.employed() ? outlookCard(W.userClub()) : ''}
       ${shown
         .map(([, x]) => x)
         .filter(W.homeLeague)

@@ -737,7 +737,7 @@
         add(
           'time',
           -Math.round(Math.min(25, (exp - share) * 50) * (W.hasTrait(p, 'Needs Game Time') ? 1.6 : 1)),
-          'Not getting the games he expects',
+          `Not getting the games he expects: ${p.season.apps} of ${games}`,
         );
       else if (share - exp >= 0.1)
         add('time', Math.round(Math.min(10, (share - exp) * 20)), 'Playing as much as he wants');
@@ -765,6 +765,75 @@
     if (big >= 15) add('rep', -Math.min(10, Math.round((big - 10) / 2)), 'His name is bigger than the club');
     if (FM.Matchday.captainOf(club.id) === p) add('captain', 3, 'Captain of the club');
     return out.sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 5);
+  };
+
+  // ---------- Thinking of retiring ----------
+  // Late in the season a veteran of yours who may stop comes to you first: ask for one more year (he may say no),
+  // give him a send-off, or leave it to him. p.retiring / p.stayOn hold the season it was said in.
+  Pe.RETIRE_ASK = { from: 0.65, chance: 0.2 }; // (the point of the season, and how likely he must be to stop)
+  Pe.retireTalk = function () {
+    const s = S(),
+      c = W.userClub();
+    if (!c || s.user.sacked || s.day < s.calendar.length * Pe.RETIRE_ASK.from) return;
+    if (s.news.some((n) => n.type === 'desk' && n.kind === 'retire' && !n.resolved)) return;
+    const p = W.squad(c.id).find(
+      (q) => !q.loan && q.retireAsked !== s.year && FM.Season.retireChance(q) >= Pe.RETIRE_ASK.chance,
+    );
+    if (!p) return;
+    p.retireAsked = s.year;
+    FM.Market.desk({
+      kind: 'retire',
+      pid: p.id,
+      title: `${W.name(p)} is thinking of retiring`,
+      body: `At ${W.age(p)}, he says this season may be his last. What do you tell him?`,
+      choices: [
+        { k: 'stay', label: 'Ask him for one more season' },
+        { k: 'bye', label: 'Give him a send-off' },
+        { k: 'leave', label: 'Leave it to him' },
+      ],
+      def: 2,
+      rec: 2,
+    });
+  };
+  // How likely he is to play on when asked: a happy, professional regular is the easiest to keep
+  Pe.stayChance = function (p) {
+    const games = FM.Season.gamesPlayed(p.clubId),
+      share = games ? p.season.apps / games : 0.4;
+    return U.clamp(
+      0.45 + (p.morale - 50) / 100 + (p.hid.prof - 10) * 0.03 + (share - 0.4) * 0.5 - (W.age(p) - 33) * 0.07,
+      0.05,
+      0.9,
+    );
+  };
+  Pe.retireAnswer = function (n, k, p) {
+    const s = S(),
+      c = W.userClub();
+    if (!p || !c || p.clubId !== c.id) return { msg: '' };
+    if (k === 'stay') {
+      if (Math.random() < Pe.stayChance(p)) {
+        p.stayOn = s.year;
+        p.contract = Math.max(p.contract, s.year + 1);
+        p.morale = Math.min(100, p.morale + 6);
+        return { msg: `${W.short(p)} agrees to one more season.` };
+      }
+      p.retiring = s.year;
+      return { msg: `${W.short(p)} thanks you, but his mind is made up: he retires at the end of the season.` };
+    }
+    if (k === 'bye') {
+      p.retiring = s.year;
+      p.morale = Math.min(100, p.morale + 10);
+      c.fanMood = U.clamp(c.fanMood + 3, 0, 100);
+      FM.News.add({
+        type: 'headline',
+        paper: 'The Daily Touchline',
+        title: `${W.name(p)} to retire at the end of the season`,
+        body: `${c.name} will give him a send-off. The supporters have already started on the banners.`,
+        pid: p.id,
+        clubId: c.id,
+      });
+      return { msg: `${W.short(p)} will bow out at the end of the season, with a send-off.` };
+    }
+    return { msg: `${W.short(p)} will decide in the summer.` };
   };
 
   // ---------- Staff who disagree ----------

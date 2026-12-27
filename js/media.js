@@ -800,7 +800,7 @@
       ],
     },
     heavyloss: {
-      tabloid: ['{m} OUT? {c} thrashed {s}', 'Humiliation! {c} routed by {o}', 'Crisis at {c}: {s} disaster'],
+      tabloid: ['{m} OUT? {c} thrashed {s}', 'Humiliation! {c} routed by {o}', 'Shambles at {c}: {s} disaster'],
       paper: [
         'A damaging {s} defeat for {c}',
         'Serious questions after {c}’s heavy loss',

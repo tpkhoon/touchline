@@ -1433,16 +1433,21 @@
     if (n.data.loan) {
       // (the borrower has until its registration deadline to make room; the deal stands)
       n.data.status = 'accepted';
-      T.loan(p, buyer.id, n.data.loan.share, 0);
+      T.loan(p, buyer.id, n.data.loan.share, n.data.loan.fee || 0);
       if (n.data.loan.buy) p.loan.buy = n.data.loan.buy;
       if (n.data.loan.starts) p.loan.promised = true;
       // a guaranteed-minutes clause (written in when you accept with it): if he plays too little the loan can be ended at once
       if (n.data.loan.clause) p.loan.clause = { share: T.CLAUSE_SHARE };
-      return `${W.name(p)} joins ${buyer.name} on loan${n.data.loan.buy ? ` (option to buy: ${U.money(n.data.loan.buy)})` : ''}.`;
+      const extra = [
+        n.data.loan.fee ? `loan fee ${U.money(n.data.loan.fee)}` : '',
+        n.data.loan.buy ? `option to buy: ${U.money(n.data.loan.buy)}` : '',
+      ].filter(Boolean);
+      return `${W.name(p)} joins ${buyer.name} on loan${extra.length ? ` (${extra.join(', ')})` : ''}.`;
     }
+    const why = FM.Market.moveStance(p, buyer).why;
     if (FM.Market.refusesMove(p, buyer)) {
       n.data.status = 'refused';
-      return `${W.name(p)} turns down the move to ${buyer.name}. He's happy here.`;
+      return `${W.name(p)} turns down the move to ${buyer.name}: ${why}.`;
     }
     n.data.status = 'accepted';
     T.execute(p, buyer.id, n.data.fee, null, { deal: n.data.deal });
@@ -1502,6 +1507,64 @@
   };
   // Ask the bidding club for more (mult × their bid). Up to what they'd pay, they agree; beyond it they raise their
   // bid part of the way, twice at most, or walk away
+  // Asking for better loan terms: more of his wages, a loan fee, or no option to buy. The borrower has a little room
+  // (more if they see him as a starter). Within it they agree; above it they move part of the way once, and that is
+  // final; far above it they refuse, and pull out the second time.
+  T.negotiateLoan = function (n, ask) {
+    const S = FM.S,
+      d = n.data,
+      l = d.loan,
+      p = S.players[d.pid],
+      buyer = S.clubs[d.from];
+    if (d.status !== 'open' || !l) return { msg: 'Already resolved.' };
+    if (!p || !W.ownPlayer(p)) {
+      d.status = 'void';
+      return { msg: 'The player is no longer at the club.' };
+    }
+    if (!FM.Season.windowOpen()) {
+      d.status = 'expired';
+      return { msg: 'The window has closed — the offer lapsed.' };
+    }
+    const fee = l.fee || 0,
+      year = p.wage * 52,
+      drop = !!(ask.drop && l.buy),
+      cost = Math.max(0, ask.share - l.share) * year + Math.max(0, ask.fee - fee) + (drop ? p.value * 0.03 : 0),
+      room = year * (l.starts ? 0.25 : 0.15) + p.value * (l.starts ? 0.03 : 0.01);
+    const terms = () =>
+      `${Math.round(l.share * 100)}% of his wages${l.fee ? `, a ${U.money(l.fee)} loan fee` : ''}${l.buy ? `, option to buy for ${U.money(l.buy)}` : ''}`;
+    const agree = (share, f, noBuy) => {
+      l.share = share;
+      l.fee = f;
+      if (noBuy) l.buy = 0;
+      if (ask.clause && l.starts) l.clause = true;
+      const said = `${buyer.name} agree: ${terms()}. `;
+      return { done: true, msg: said + T.completeBid(n, p) };
+    };
+    const affords = ask.fee <= Math.max(fee, buyer.budget || 0);
+    const within = ask.share <= l.share + 1e-9 && ask.fee <= fee && !drop;
+    if (within || (!l.final && affords && cost <= room)) return agree(ask.share, ask.fee, drop);
+    if (l.final) {
+      d.status = 'withdrawn';
+      return { msg: `${buyer.name} had made their last offer and pull out.` };
+    }
+    if (cost > room * 2.5) {
+      d.angry = (d.angry || 0) + 1;
+      if (d.angry >= 2) {
+        d.status = 'withdrawn';
+        return { msg: `${buyer.name} find your terms out of reach and pull out.` };
+      }
+      return { msg: `${buyer.name} won't discuss that. Their offer stands: ${terms()}.` };
+    }
+    const part = affords ? (room * 0.8) / cost : 0;
+    if (part) {
+      l.share = Math.max(l.share, Math.floor((l.share + Math.max(0, ask.share - l.share) * part) * 20 + 1e-9) / 20);
+      if (ask.fee > fee) l.fee = U.roundMoney(fee + (ask.fee - fee) * part);
+    }
+    l.final = true;
+    n.body = `Their final terms: ${terms()}.`;
+    n.read = false;
+    return { msg: `${buyer.name} come back with ${terms()} — their final offer.` };
+  };
   T.counterBid = function (n, mult) {
     const S = FM.S,
       d = n.data,
