@@ -312,7 +312,67 @@
     const { aim, note } = FM.Board.outlook(club);
     return `<div class="card"><div class="h3">Next season</div><div class="b" style="margin-top:8px">${esc(aim.text)}</div>${aim.minText ? `<div class="small muted">At the least: ${esc(aim.minText)}</div>` : ''}<div class="small" style="margin-top:8px">${esc(note)}</div></div>`;
   };
+  // The end of a season as an occasion: one card at a time, then the whole review
+  const verdictCard = (sm, c) =>
+    `<div class="card"><div class="h3">Board verdict</div>${sm.objs.map((o) => `<div class="row small" style="margin-top:8px"><span>${o.ok || (o.promo && sm.promoted) ? '✓' : '✕'}</span><span class="grow">${esc(o.text)}</span></div>`).join('')}<div class="small muted" style="margin-top:10px">${sm.sacked ? 'The board have seen enough.' : 'Board confidence: ' + Math.round(c.boardConf) + '%'}</div></div>`;
+  const heroCard = (sm, c) => {
+    const e = sm.entry;
+    return `<div class="hero" style="--c1:${U.heroShade(c.colors[0])};--c2:${U.heroShade(c.colors[1])}"><div class="tag">Season review · ${esc(e.label)}</div><div class="h1" style="margin:10px 0">${!e.user ? 'A season out of the dugout' : sm.trophies.length ? '' + esc(sm.trophies.join(' & ')) : `Finished ${U.ordinal(sm.userPos)}`}</div><div class="small" style="opacity:.9">${sm.promoted ? `▲ Promoted to the ${esc(S().comps[c.comp].name)}!` : sm.relegated ? '▼ Relegated. The rebuild starts now.' : esc(c.name)}</div></div>`;
+  };
+  const starCard = (title, who, line) =>
+    who
+      ? `<div class="card center"><div class="small b dim">${title}</div><div class="h2" style="margin-top:10px">${esc(who.name)}</div><div class="small" style="margin-top:6px">${line}</div></div>`
+      : '';
+  const listCard = (title, lines) =>
+    lines && lines.length
+      ? `<div class="card"><div class="h3">${title}</div>${lines.map((t) => `<div class="small" style="padding:8px 0;border-top:1px solid var(--line)">${esc(t)}</div>`).join('')}</div>`
+      : '';
+  UI.seasonSlides = function (sm) {
+    const e = sm.entry,
+      c = CL(e.user.club),
+      st = sm.stars || {},
+      lg = e.comps[e.user.comp];
+    return [
+      heroCard(sm, c),
+      verdictCard(sm, c),
+      starCard(
+        'PLAYER OF THE SEASON',
+        st.poty,
+        st.poty ? `${U.plural(st.poty.apps, 'game')} · average rating ${st.poty.rating.toFixed(2)}` : '',
+      ) + starCard('TOP SCORER', st.scorer, st.scorer ? U.plural(st.scorer.goals, 'goal') : ''),
+      listCard('Records set', sm.news && sm.news.records),
+      listCard('In the headlines', sm.news && sm.news.headlines),
+      lg && lg.champion
+        ? `<div class="card center"><div class="small b dim">${esc(lg.name.toUpperCase())} CHAMPIONS</div><div style="margin-top:12px">${C.crest(CL(lg.champion), 56)}</div><div class="h2" style="margin-top:8px">${esc(CL(lg.champion).name)}</div>${lg.topScorer ? `<div class="small" style="margin-top:8px">Golden boot: ${esc(lg.topScorer.name)} (${U.plural(lg.topScorer.goals, 'goal')})</div>` : ''}</div>`
+        : '',
+      !sm.sacked && W.employed() ? outlookCard(W.userClub()) : '',
+    ].filter(Boolean);
+  };
+  const showSlide = () => {
+    const { sm, slides, i } = UI._cer,
+      last = i === slides.length - 1;
+    const html = `<div class="cer-sheet">${slides[i]}
+      <div class="tiny dim center" style="margin:10px 0">${i + 1} of ${slides.length}</div>
+      <button class="btn pri block" data-act="cerNext">${last ? 'See the full review' : 'Next'}</button>
+      ${last ? '' : '<button class="btn block" style="margin-top:8px" data-act="cerSkip">Skip to the full review</button>'}</div>`;
+    if (document.querySelector('.sheet-wrap .cer-sheet')) UI.refreshSheet(html);
+    else UI.sheet(html, { title: `End of ${esc(sm.entry.label)}` });
+  };
+  UI.acts.cerSkip = () => {
+    const sm = UI._cer.sm;
+    UI.closeSheet();
+    UI.seasonFull(sm);
+  };
+  UI.acts.cerNext = () => {
+    if (++UI._cer.i < UI._cer.slides.length) showSlide();
+    else UI.acts.cerSkip();
+  };
   UI.seasonReview = function (sm) {
+    if (!sm.entry.user) return UI.seasonFull(sm);
+    UI._cer = { sm, slides: UI.seasonSlides(sm), i: 0 };
+    showSlide();
+  };
+  UI.seasonFull = function (sm) {
     const e = sm.entry;
     const c = e.user ? CL(e.user.club) : NOCLUB; // out of work all season: no club to review
     // only the leagues you follow (and your own) are told about: the whole world's champions would be a long list
@@ -320,9 +380,9 @@
       shown = Object.entries(e.comps).filter(([id]) => fol.has(id)),
       cupsShown = Object.entries(e.cups || {}).filter(([id, x]) => fol.has(id) || FM.W.isUser(x.winner));
     UI.sheet(
-      `<div class="hero" style="--c1:${U.heroShade(c.colors[0])};--c2:${U.heroShade(c.colors[1])}"><div class="tag">Season review · ${esc(e.label)}</div><div class="h1" style="margin:10px 0">${!e.user ? 'A season out of the dugout' : sm.trophies.length ? '' + esc(sm.trophies.join(' & ')) : `Finished ${U.ordinal(sm.userPos)}`}</div><div class="small" style="opacity:.9">${sm.promoted ? `▲ Promoted to the ${esc(S().comps[c.comp].name)}!` : sm.relegated ? '▼ Relegated. The rebuild starts now.' : esc(c.name)}</div></div>
+      `${heroCard(sm, c)}
       ${!e.user ? '<div class="small muted" style="margin:4px 2px 12px">The football world carried on without you. Your offers are on the Home tab.</div>' : ''}
-      ${e.user ? `<div class="card"><div class="h3">Board verdict</div>${sm.objs.map((o) => `<div class="row small" style="margin-top:8px"><span>${o.ok || (o.promo && sm.promoted) ? '✓' : '✕'}</span><span class="grow">${esc(o.text)}</span></div>`).join('')}<div class="small muted" style="margin-top:10px">${sm.sacked ? 'The board have seen enough.' : 'Board confidence: ' + Math.round(c.boardConf) + '%'}</div></div>` : ''}
+      ${e.user ? verdictCard(sm, c) : ''}
       ${e.user && !sm.sacked && W.employed() ? outlookCard(W.userClub()) : ''}
       ${shown
         .map(([, x]) => x)

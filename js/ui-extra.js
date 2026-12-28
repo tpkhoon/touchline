@@ -2343,9 +2343,8 @@
     const st = MV.st,
       m = MV.m;
     st.paused = true;
-    const htIdx = m.timeline.findIndex((t) => t.ev === 'HT');
     UI.sheet(
-      `<div class="col" style="gap:8px">${m.idx <= htIdx ? '<button class="btn block" data-act="mSkipDo" data-a="mSimHT">Skip to half-time</button>' : ''}<button class="btn block" data-act="mSkipDo" data-a="mSim">Skip to full time</button><button class="btn block" data-act="mSkipDo" data-a="">Keep watching</button></div>`,
+      `<div class="col" style="gap:8px">${m.htAhead ? '<button class="btn block" data-act="mSkipDo" data-a="mSimHT">Skip to half-time</button>' : ''}<button class="btn block" data-act="mSkipDo" data-a="mSim">Skip to full time</button><button class="btn block" data-act="mSkipDo" data-a="">Keep watching</button></div>`,
       { title: 'Skip ahead', onClose: () => (MV.st.paused = false) },
     );
   };
@@ -2357,8 +2356,7 @@
   UI.acts.mSimHT = () => {
     const st = MV.st,
       m = MV.m;
-    const htIdx = m.timeline.findIndex((t) => t.ev === 'HT');
-    if (m.idx > htIdx) return UI.toast('Already past half-time — use End to sim the rest');
+    if (!m.htAhead) return UI.toast('Already past half-time — use End to sim the rest');
     const goalsBefore = m.events.filter((e) => e.k === 'goal').length;
     st.actions = [];
     st.act = null;
@@ -2366,7 +2364,7 @@
     st.hold = 0;
     st.checkPrompt = false;
     let out;
-    while (!m.finished && m.idx <= htIdx) {
+    while (!m.finished && m.htAhead) {
       out = m.step();
       if (out && out.ev === 'HT') break;
     }

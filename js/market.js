@@ -1471,7 +1471,7 @@
     const s = S();
     const starts = W.levelFor(dest.rep) <= p.ca + 2;
     const share = Math.min(1, Math.round((0.5 + Math.random() * 0.4 + (starts ? 0.1 : 0)) * 20) / 20);
-    const buy = W.age(p) >= 21 && Math.random() < 0.35 ? U.roundMoney(p.value * U.rand(1.05, 1.3)) : 0;
+    const buy = FM.Transfers.optionToBuy(p, dest);
     FM.News.add({
       type: 'bid',
       title: `${dest.name} want ${W.name(p)} on loan`,

@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadSim, ROOT } from './harness.mjs';
 
-const { FM } = loadSim(5);
+const { FM, ctx } = loadSim(5);
 const U = FM.U,
   D = FM.D,
   W = FM.W;
@@ -1697,7 +1697,7 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
     FM.Commentary.chance({ type: 'cutback', outcome: 'goal', side: 0, moves }, pl, pl, pl, {
       sides: [{ club: { name: 'A' } }],
     });
-  ok(goal(11).startsWith('A 11-pass move ends it.'), 'a long passing move is told in the goal commentary');
+  ok(goal(11).startsWith('An 11-pass move ends it.'), 'a long passing move is told in the goal commentary');
   ok(!goal(5).includes('pass move'), 'a short one is not');
   const star = { ...pl, id: 'x1', ca: 88, pos: 'ST', born: 1990, retired: false };
   const starGoal = () =>
@@ -2222,6 +2222,95 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
   }
 }
 
+// ---- the season's stars, for the end-of-season cards
+{
+  const was = W.name;
+  try {
+    W.name = (p) => p.id;
+    const who = (id, apps, avg, goals) => ({ id, season: { apps, rsum: apps * avg, goals } });
+    const s = FM.Season.seasonStars([who('a', 30, 7.1, 4), who('b', 2, 9, 0), who('c', 25, 6.8, 12)]);
+    eq([s.poty.pid, s.scorer.pid], ['a', 'c'], 'two games do not make a player of the season');
+    eq(FM.Season.seasonStars([who('a', 0, 0, 0)]), { poty: null, scorer: null }, 'an unused squad has neither');
+  } finally {
+    W.name = was;
+  }
+}
+
+// ---- a long passing move takes the right article
+eq(
+  [9, 11, 12, 18].map((k) => FM.Match.passMove(k)),
+  ['a 9-pass move', 'an 11-pass move', 'a 12-pass move', 'an 18-pass move'],
+  'a or an by how the number is said',
+);
+
+// ---- stoppage time follows the half
+{
+  const none = { goals: 0, red: 0, yellow: 0, injury: 0, sub: 0 };
+  const st = FM.Match.stoppage;
+  eq([st(1, none, 0.5), st(2, none, 0.5)], [1, 2], 'a quiet match adds little');
+  eq(st(2, { goals: 4, red: 1, yellow: 4, injury: 1, sub: 8 }, 0.5), 9, 'goals, cards, injuries and changes add to it');
+  eq(st(2, { ...none, goals: 40 }, 0.5), 10, 'and it stops at ten');
+}
+
+// ---- how a player came to his club
+{
+  const how = (p) => W.howJoined(p, 'me').k;
+  const at = (...spells) => ({ career: { spells } });
+  eq(how({ youth: 'me', ...at({ c: 'me', from: 2026 }) }), 'academy', 'an academy player');
+  eq(how({ loan: { from: 'x' }, youth: 'me' }), 'loan', 'a loan comes first');
+  eq(
+    [
+      how(at({ c: 'x' }, { c: 'me', from: 2027, fee: 5e6 })),
+      how(at({ c: 'x' }, { c: 'me', from: 2027, fee: 0 })),
+      how(at({ c: 'x' }, { c: 'me', from: 2027 })),
+      how(at({ c: 'me', from: 2024 })),
+    ],
+    ['bought', 'free', 'moved', 'early'],
+    'bought, free, unknown fee, or there from the start',
+  );
+}
+
+// ---- what the season wrote down about the club
+{
+  const item = (title, type, clubId, year) => ({ title, type, clubId, year });
+  const got = FM.Season.seasonNews(
+    [
+      item('Town turn the corner', 'headline', 'me', 2026),
+      item('Club record: Town biggest win', 'club', 'me', 2026),
+      item('Elsewhere', 'headline', 'other', 2026),
+      item('Last year', 'headline', 'me', 2025),
+    ],
+    'me',
+    2026,
+  );
+  eq(
+    got,
+    { records: ['Club record: Town biggest win'], headlines: ['Town turn the corner'] },
+    'this season and this club only',
+  );
+}
+
+// ---- league finishes as places in the whole pyramid
+{
+  const was = FM.S;
+  try {
+    const league = (nat, tier, n) => ({ type: 'league', nat, tier, clubs: Array(n).fill('x') });
+    FM.S = { comps: { a: league('E', 1, 20), b: league('E', 2, 24), z: league('F', 1, 18) } };
+    const path = W.pyramidPath([
+      { cid: 'a', pos: 18 },
+      { cid: 'b', pos: 1 },
+    ]);
+    eq(
+      path.points.map((p) => p.place),
+      [21, 18],
+      'oldest first, the second tier counted under the first',
+    );
+    eq(path.lines, [{ tier: 2, at: 20.5 }], 'with a line where it begins');
+  } finally {
+    FM.S = was;
+  }
+}
+
 // ---- stories that carry on over a run of results
 {
   const St = FM.Stories;
@@ -2471,6 +2560,25 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
     FM.S = was.S;
     Object.assign(FM.W, { fitAt: was.fit, isUser: was.user });
     FM.Season.learnRate = was.rate;
+  }
+}
+
+// ---- a loan carries an option to buy only when the borrower could pay it
+{
+  const was = { age: FM.W.age, budgetFor: FM.Finance.budgetFor, random: ctx.Math.random };
+  try {
+    FM.W.age = (p) => p.age;
+    FM.Finance.budgetFor = () => 2e6;
+    ctx.Math.random = () => 0;
+    const p = { age: 24, value: 1e6 };
+    ok(FM.Transfers.optionToBuy(p, { budget: 0 }) > 0, "next season's budget counts, with nothing left of this one");
+    eq(FM.Transfers.optionToBuy({ ...p, value: 5e6 }, { budget: 0 }), 0, 'no option beyond what it could pay');
+    ok(FM.Transfers.optionToBuy({ ...p, value: 5e6 }, { budget: 9e6 }) > 0, 'money in hand counts too');
+    eq(FM.Transfers.optionToBuy({ ...p, age: 19 }, { budget: 9e6 }), 0, 'no option on a teenager');
+  } finally {
+    FM.W.age = was.age;
+    FM.Finance.budgetFor = was.budgetFor;
+    ctx.Math.random = was.random;
   }
 }
 

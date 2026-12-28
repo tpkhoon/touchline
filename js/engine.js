@@ -18,7 +18,7 @@
     chanceRate: 0.14, // shot opportunities per minute per side, before strengths and tactics
     xgScale: 0.82, // scales open-play chance quality
     penRate: 0.013, // share of chances that are penalties
-    spWeight: 0.3,
+    spWeight: 0.38,
     spXg: 1.3, // how often chances come from corners/free kicks, and their quality
     homeAtt: 1.1,
     homeMid: 1.04,
@@ -27,6 +27,9 @@
     savedXg: 0.6, // chance a missed shot was on target (saved)
     yellowRate: 0.017,
     redRate: 0.00016, // cautions and straight reds per side per minute
+    redAtt: 0.23,
+    redMid: 0.15,
+    redDef: 0.18, // what each player sent off takes from attack, midfield and defence
     bookedCaution: 0.3, // a booked player's chance of another card, relative to the rest
     gameState: 0.25, // late on, a leading side creates fewer chances and a trailing side more
     qualityExp: 1.1, // how sharply the attack/defence gap turns into chances (higher = more predictable, more lopsided)
@@ -389,16 +392,27 @@
     }
 
     buildTimeline() {
-      const t = [],
-        s1 = U.randi(1, 3),
-        s2 = U.randi(2, 6);
+      const t = [];
       for (let m = 1; m <= 45; m++) t.push({ m, label: `${m}'`, half: 1 });
-      for (let i = 1; i <= s1; i++) t.push({ m: 45, label: `45+${i}'`, half: 1 });
-      t.push({ ev: 'HT' });
+      t.push({ add: 1 }, { ev: 'HT' }); // (stoppage time is added when it is reached, from what happened in the half)
       for (let m = 46; m <= 90; m++) t.push({ m, label: `${m}'`, half: 2 });
-      for (let i = 1; i <= s2; i++) t.push({ m: 90, label: `90+${i}'`, half: 2 });
-      t.push({ ev: 'FT90' });
+      t.push({ add: 2 }, { ev: 'FT90' });
       this.timeline = t;
+    }
+    // Put the half's stoppage minutes where its marker stood
+    addStoppage(half) {
+      const seen = this.events.slice(this.halfFrom || 0),
+        count = (k) => seen.filter((e) => e.k === k).length,
+        goals = this.sides[0].goals + this.sides[1].goals - (this.halfGoals || 0);
+      const n = Match.stoppage(half, {
+        goals,
+        red: count('red'),
+        yellow: count('yellow'),
+        injury: count('injury'),
+        sub: count('sub'),
+      });
+      const m = half === 1 ? 45 : 90;
+      this.timeline.splice(this.idx, 0, ...Array.from({ length: n }, (_, i) => ({ m, label: `${m}+${i + 1}'`, half })));
     }
     addExtraTime() {
       const t = this.timeline;
@@ -408,6 +422,10 @@
       t.push({ ev: 'FT120' });
     }
 
+    // Half-time is still to come (its place in the timeline moves when first-half stoppage time is added: never keep the index)
+    get htAhead() {
+      return this.timeline.findIndex((t) => t.ev === 'HT') >= this.idx;
+    }
     get minute() {
       const e = this.timeline[Math.max(0, this.idx - 1)];
       return e && e.m ? e.m : 0;
@@ -489,7 +507,7 @@
         sd.capt = capt && capt.id;
       }
       const T = sd.tactic,
-        reds = Object.keys(sd.sentOff).length;
+        reds = Math.min(4, Object.keys(sd.sentOff).length); // (seven players is the fewest a side can play with)
       let att = (a / aw) * (1 + ra),
         mid = (m / mw) * (1 + rm),
         def = (d / dw) * (1 + rd);
@@ -567,10 +585,9 @@
       att *= cb;
       mid *= cb;
       def *= cb;
-      const pen = 1 - 0.11 * reds;
-      att *= pen * (1 + sd.mods.att);
-      mid *= pen * (1 + sd.mods.mid);
-      def *= pen * (1 + sd.mods.def);
+      att *= (1 - CAL.redAtt * reds) * (1 + sd.mods.att);
+      mid *= (1 - CAL.redMid * reds) * (1 + sd.mods.mid);
+      def *= (1 - CAL.redDef * reds) * (1 + sd.mods.def);
       return {
         att,
         mid,
@@ -587,6 +604,10 @@
     step() {
       if (this.finished) return null;
       const tl = this.timeline[this.idx++];
+      if (tl && tl.add) {
+        this.addStoppage(tl.add);
+        return this.step();
+      }
       if (!tl) {
         this.finish();
         return { ev: 'FT', events: [] };
@@ -679,6 +700,8 @@
       const out = { ev, events: [] };
       if (ev === 'HT') {
         out.events.push({ k: 'period', text: 'Half-time', min: "45'" });
+        this.halfFrom = this.events.length; // (the second half's stoppage counts only what happens from here)
+        this.halfGoals = this.sides[0].goals + this.sides[1].goals;
         // the second half is kicked off by the side that did not start the match, from the centre spot
         if (this.live || this.o.track) this.ball = { side: 1, slot: this.kickoffSlot(this.sides[1]), x: 0.5, y: 0.5 };
       }
@@ -1840,6 +1863,7 @@
             min: e.min,
             pen: e.type === 'penalty',
             type: e.type,
+            ...(e.moves >= 9 ? { moves: e.moves } : {}),
           })),
         cards: this.events
           .filter((e) => e.k === 'yellow' || e.k === 'red')
@@ -1854,6 +1878,15 @@
   // cuts a pass's chance (reach: high = short passes), how much forward passes are favoured (prog) and backward
   // ones allowed (back), the keeper's part in it (gk), a lean to the flanks (wide) and the tempo (fast / slow)
   // How a club defends corners when it has not been told: from its name, so it is the same every match ('zonal', 'man' or '' for a mix)
+  // Minutes added at the end of a half, from what stopped play in it: celebrations, cards, injuries and substitutions.
+  // A quiet first half gets one or two, a busy second half can run past eight. (r: 0 to 1, the referee's own feel)
+  Match.stoppage = function (half, n, r = Math.random()) {
+    const raw =
+      (half === 1 ? 0.8 : 1.8) + n.goals * 0.5 + n.red * 1.5 + n.injury * 1.5 + n.yellow * 0.2 + n.sub * 0.2 + r - 0.5;
+    return U.clamp(Math.round(raw), 1, 10);
+  };
+  // "an 11-pass move": the article goes by how the number is said (moves run well short of 80)
+  Match.passMove = (n) => `${[8, 11, 18].includes(n) ? 'an' : 'a'} ${n}-pass move`;
   Match.cornerHabit = (club) => {
     if (club.tactic && club.tactic.spDef) return club.tactic.spDef;
     const h = [...String(club.id)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 10;
@@ -2081,7 +2114,7 @@
       // now and then a goal by a player the fans have a nickname for says so (the same names as on his profile)
       const nick = ev.outcome === 'goal' && W.nickname ? W.nickname(p) : '';
       const tail = nick && Math.random() < 0.15 ? ` ${nick}, as the fans call him.` : '';
-      return (ev.moves >= 9 ? `A ${ev.moves}-pass move ends it. ${line}` : line) + tail;
+      return (ev.moves >= 9 ? `${Match.passMove(ev.moves).replace(/^a/, 'A')} ends it. ${line}` : line) + tail;
     },
   };
 

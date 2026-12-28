@@ -176,6 +176,15 @@
         : `${U.plural(apps, 'appearance')}`,
     };
   };
+  // The price of an option to buy written into a loan, or 0 when this one carries none: a borrower does not ask for an option
+  // it could never pay
+  T.optionToBuy = (p, host) => {
+    if (W.age(p) < 21 || Math.random() >= 0.35) return 0;
+    const fee = U.roundMoney(p.value * U.rand(1.05, 1.3));
+    return fee <= T.optionFunds(host) ? fee : 0;
+  };
+  // What a club can find for an option: taken up at the season's end, it is paid out of next season's budget
+  T.optionFunds = (c) => Math.max(c.budget, FM.Finance.budgetFor(c));
   T.CLAUSE_SHARE = 0.6; // the share of the borrower's matches a guaranteed-minutes clause asks for
   T.loan = function (p, toId, share, fee = 0) {
     const S = FM.S,
@@ -256,19 +265,30 @@
       }));
   };
   // Return every loanee to their parent club (season end)
+  // Returns what each borrower spent on options, for the new season's budgets to be reduced by
   T.endLoans = function () {
-    const S = FM.S;
+    const S = FM.S,
+      spent = {};
     Object.values(S.players).forEach((p) => {
       if (!p.loan || p.loan.military) return; // (the army's conscripts stay until their service ends: FM.Asia)
       // An option to buy: the borrower takes it up if he played most of their games
       const o = p.loan;
-      if (o.buy && !W.ownPlayer(p) && S.clubs[p.clubId] && W.spell(p).apps >= 15 && S.clubs[p.clubId].budget >= o.buy) {
+      const host = S.clubs[p.clubId];
+      if (
+        o.buy &&
+        !W.ownPlayer(p) &&
+        host &&
+        W.spell(p).apps >= 15 &&
+        T.optionFunds(host) - (spent[host.id] || 0) >= o.buy &&
+        FM.Finance.wageRatio(host) < FM.Finance.LIMIT.freeze
+      ) {
         const buyer = S.clubs[p.clubId],
           parent = S.clubs[o.from];
         W.spell(p).to = S.year - 1;
         delete p.loan;
         p.clubId = parent.id; // the sale is from the parent club
         T.execute(p, buyer.id, o.buy, T.wageDemand(p, buyer));
+        spent[buyer.id] = (spent[buyer.id] || 0) + o.buy;
         if (W.isUser(parent.id))
           FM.News.add({
             type: 'club',
@@ -295,6 +315,7 @@
           clubId: parent,
         });
     });
+    return spent;
   };
 
   T.offer = function (pid, fee, wage) {
@@ -1153,6 +1174,11 @@
       const d = ok[Math.floor(Math.random() * Math.min(3, ok.length))];
       if (d) {
         T.loan(k, d.id, W.age(k) <= 22 ? U.pick([0.5, 0.75, 1]) : U.pick([0.75, 1]), 0);
+        // a player the parent can spare for good may go with an option to buy
+        if (!W.isUserSide(d.id) && k.ca < W.levelFor(parent.rep) - 2) {
+          const buy = T.optionToBuy(k, d);
+          if (buy) k.loan.buy = buy;
+        }
         levels.delete(d.id + '|' + g);
         levels.delete(parent.id + '|' + g);
         sizes.delete(d.id);

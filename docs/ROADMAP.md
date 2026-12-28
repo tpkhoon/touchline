@@ -942,7 +942,7 @@ Checked against the game: already in are AI clubs filling the positions they lac
 Checked against the game: the training-ground cap and stadium expansion, saved filters, Plan A and Plan B with the opposition report and its instructions, agent personalities with back-and-forth offers, fan mood, loan recalls and a system-wide reduced-motion setting are already in. These are the rest, each one small on a phone and each one visible to the player.
 
 - [ ] Scrappy goals: a rebound after a save, a deflected shot and a goalmouth scramble as outcomes of their own in the engine (not only commentary on a blocked shot), so results feel less samey
-- [ ] Build-up goals told as moves: a goal that follows a long passing sequence is described that way ("a ten-pass move ends with ...") in the commentary, key moments and match report
+- [x] Build-up goals told as moves: a goal that follows a long passing sequence is described that way ("a ten-pass move ends with ...") in the commentary, key moments and match report
 - [ ] Set-piece coach: a specialist role with one job, more goals from corners and free kicks, shown as a visible result ("set-piece goals up from 4 to 9 since she joined")
 - [ ] Sports psychologist: a specialist role that helps players recover from bad form and handle big matches, pairing with the Big-Match Nerves and Clutch traits; each hire reports its effect in the feed
 - [ ] Youth hub with clear pathways: one card per youngster saying where he is, what comes next and who blocks him ("Mace (18), ready for first-team minutes in about a year, blocked by Fouda")
@@ -1164,7 +1164,7 @@ Step 1 is done: the game installs to the home screen and plays offline (web app 
 - Your asking prices depend on who you are: a derby rival asks 20% more, a rival-in-the-making 10% more, and a player on a hot streak costs 8% more. The development row (playing time and coaching) was already in and is removed from the list.
 - National-team chemistry: a running figure of how much of the side that started last time started again; a settled eleven plays up to 2% better, a side that changes half its team every game up to 2% worse. It sits beside the tactical familiarity built in camp and shows on the national team's tactics screen.
 - A final lost last season comes up in the press ("lost the League Cup final to Bridge"), read from the archive's runner-up; the world-remembers row is complete and removed.
-- Build-up goals told as moves: an open-play goal from a Short or Possession side can end a long passing move, and the commentary says so ("A 11-pass move ends it."); direct and counter-attacking sides never get the line.
+- Build-up goals told as moves: an open-play goal from a Short or Possession side can end a long passing move, and the commentary and the match report say so ("An 11-pass move ends it."); direct and counter-attacking sides never get the line.
 - The kick-off commentary also names a cup final the two clubs once played ("They met in the League Cup final in 2027, and Bridge won it"), read from the archive.
 - A player from your own academy wins his first cap: a line in the feed ("X is capped by Y"), even if he has since left the club.
 - Matchday insight offers "Man-mark him" beside closing him down or doubling up when one player is making their chances: a midfielder follows him, their attack drops, your midfield loses a little.
@@ -1205,6 +1205,14 @@ Step 1 is done: the game installs to the home screen and plays offline (web app 
 - [x] A veteran of yours thinking of retiring comes to you late in the season: ask for one more year, give him a send-off or leave it to him (M)
 - [x] The season review ends with next season's aim, the least the board will take and where the squad stands against the division (S)
 - [x] Plan B can be marked for a kind of opponent; the match preview offers to start with it for that match only (M)
+- [x] The season ends one card at a time (finish, verdict, your best players, records, headlines, champions, next aim) before the full review (M)
+- [x] A league-position chart on a club's history, across divisions, and each season's table a tap away (S)
+- [x] A club's History tab shows how its squad was built and who wore the armband each season (S)
+- [x] Stoppage time follows what happened in the half (S)
+- [x] A realism report of the checks the calibration report does not make (M)
+- [x] A sending-off weighs more: about half a point and most of a goal for a red card at the half-hour (S)
+- [x] Loans between computer clubs can carry an option to buy, taken up at the season's end out of the borrower's next budget; a club agrees only to an option it could pay (S)
+- [x] More goals from corners and free kicks: a little over a quarter of all goals (S)
 - [x] Fewer and clearer press stories: a short winning run ends without a headline, and a heavy defeat no longer doubles up on "crisis" (S)
 - [x] A record of position changes on a player's Career tab: when their own position moved and when they became comfortable somewhere new by playing there; recorded from now on, with the season (S)
 - [x] Fix: out of work, buttons that only look around or find work were blocked as club actions: applying for a job, the tabs on a club or player page, the archive’s competition view and match reports, a national manager’s page, the game guide and tips. A unit test now holds both lists (S)

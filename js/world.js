@@ -3116,6 +3116,46 @@
   };
 
   W.leagues = () => Object.values(FM.S.comps).filter((c) => c.type === 'league');
+  // How a player came to be at his club: on loan, out of its academy, bought, for nothing, or there from the start
+  W.howJoined = function (p, clubId) {
+    if (p.loan) return { k: 'loan', from: p.loan.from };
+    if (p.youth === clubId) return { k: 'academy' };
+    const spells = (p.career && p.career.spells) || [];
+    for (let i = spells.length - 1; i >= 0; i--) {
+      const x = spells[i];
+      if (x.c !== clubId || x.loan) continue;
+      if (x.fee) return { k: 'bought', year: x.from, fee: x.fee };
+      if (x.fee === 0) return { k: 'free', year: x.from };
+      return { k: i ? 'moved' : 'early', year: x.from };
+    }
+    return { k: 'early' };
+  };
+  // A club's finishes as places in its nation's whole pyramid (the second tier's winner sits just under the top flight's
+  // last), oldest first, for the chart on the club screen. rows are newest first: { cid, pos }. lines: where each tier starts.
+  W.pyramidPath = function (rows) {
+    const all = W.leagues(),
+      above = (cid) => {
+        const c = FM.S.comps[cid];
+        if (!c) return 0;
+        // (a tier with several leagues side by side counts once, at the size of its largest)
+        let n = 0;
+        for (let t = 1; t < (c.tier || 1); t++)
+          n += Math.max(0, ...all.filter((x) => x.nat === c.nat && (x.tier || 1) === t).map((x) => x.clubs.length));
+        return n;
+      };
+    const points = rows
+      .slice()
+      .reverse()
+      .map((x) => ({ place: above(x.cid) + x.pos, pos: x.pos, tier: (FM.S.comps[x.cid] || {}).tier || 1, row: x }));
+    const lines = [...new Set(points.map((p) => p.tier))]
+      .filter((t) => t > 1)
+      .sort((a, b) => a - b)
+      .map((t) => {
+        const p = points.find((q) => q.tier === t);
+        return { tier: t, at: p.place - p.pos + 0.5 };
+      });
+    return { points, lines };
+  };
   W.cups = () => Object.values(FM.S.comps).filter((c) => c.type === 'cup');
   // the domestic cups: the European knockout cups (Holders', Summer) have days of their own
   W.domesticCups = () => W.cups().filter((c) => !c.euro);

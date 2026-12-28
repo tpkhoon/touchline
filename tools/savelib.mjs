@@ -600,6 +600,9 @@ export function testFile(file, { days = 5 } = {}) {
       const was = { opts: cup.opts, clubs: cup.clubs, rounds: cup.rounds, winner: cup.winner, late: cup.late },
         day0 = S.day,
         pool = was.clubs.filter((id) => !W.isUser(id)).slice(0, 16);
+      // up to eight whole cups with no rest or healing between matches: the players are put back afterwards, or the last world
+      // check reads the injuries and bans of this test as the game's own
+      const rest = pool.flatMap((id) => W.squad(id)).map((p) => [p, structuredClone({ ...p })]);
       cup.opts = { legs: [], neutral: [2], replay: true };
       let replays = [],
         finished = false;
@@ -635,6 +638,11 @@ export function testFile(file, { days = 5 } = {}) {
       }
       Object.assign(cup, was);
       if (was.opts === undefined) delete cup.opts;
+      for (const [p, as] of rest)
+        for (const k of ['inj', 'injRisk', 'susp', 'fitness']) {
+          if (as[k] === undefined) delete p[k];
+          else p[k] = as[k];
+        }
     }
   } catch (e) {
     problems.push('the replay check failed: ' + e.message);

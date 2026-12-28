@@ -575,12 +575,29 @@
     }
     return rows;
   };
+  // League finishes over the years, first place at the top; a dashed line where a lower division begins
+  const positionChart = function (rows) {
+    if (rows.length < 3) return '';
+    const { points, lines } = W.pyramidPath(rows),
+      worst = Math.max(10, ...points.map((p) => p.place), ...lines.map((l) => l.at + 1));
+    const X = (i) => Math.round((8 + (i / (points.length - 1)) * 304) * 10) / 10,
+      Y = (v) => Math.round((8 + ((v - 1) / (worst - 1)) * 96) * 10) / 10;
+    const best = points.reduce((a, b) => (b.place < a.place ? b : a)),
+      year = (p) => esc(p.row.e.label || String(p.row.e.year));
+    return `<svg viewBox="0 0 320 112" role="img" aria-label="League finishes from ${year(points[0])} to ${year(points[points.length - 1])}; best ${U.ordinal(best.pos)} in ${year(best)}" style="width:100%;height:auto;margin-top:8px;display:block">
+      <line x1="8" x2="312" y1="${Y(1)}" y2="${Y(1)}" stroke="var(--line)" stroke-width="1"/>
+      ${lines.map((l) => `<line x1="8" x2="312" y1="${Y(l.at)}" y2="${Y(l.at)}" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 4"/>`).join('')}
+      <polyline points="${points.map((p, i) => `${X(i)},${Y(p.place)}`).join(' ')}" fill="none" stroke="var(--acc2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      ${points.map((p, i) => (p.row.won.length ? `<circle cx="${X(i)}" cy="${Y(p.place)}" r="4" fill="var(--warn)" stroke="var(--card)" stroke-width="2"/>` : '')).join('')}
+    </svg><div class="row tiny dim" style="margin-top:4px"><span class="grow">${year(points[0])}</span><span>${year(points[points.length - 1])}</span></div>
+    <div class="tiny dim" style="margin:4px 0 2px">Higher is better. Best: ${U.ordinal(best.pos)} in ${year(best)}.${lines.length ? ' Dashed lines mark the lower divisions.' : ''}${points.some((p) => p.row.won.length) ? ' Gold dots are seasons with a trophy.' : ''}</div>`;
+  };
   UI.clubSeasonsCard = function (id, all) {
     const rows = UI.clubSeasons(id);
     if (!rows.length) return '';
     const lines = (all ? rows : rows.slice(0, 8)).map(
-      ({ e, c, pos, r, won, move, info }) =>
-        `<tr><td class="l">${esc(e.label || String(e.year))}</td><td class="l"><span class="ellip" style="max-width:120px;display:inline-block">${esc(c.name)}</span></td><td>${U.ordinal(pos)}${move}</td><td style="white-space:nowrap">${r.w != null ? `${r.w}-${r.d}-${r.l}` : '—'}</td><td style="white-space:nowrap">${r.gf != null ? `${r.gf}–${r.ga}` : '—'}</td><td class="b">${r.pts}</td></tr>${
+      ({ e, c, pos, r, won, move, info, cid }) =>
+        `<tr class="tap" data-act="seasonTable" data-y="${e.year}" data-cid="${esc(cid)}" data-id="${id}" style="height:44px"><td class="l">${esc(e.label || String(e.year))}</td><td class="l"><span class="ellip" style="max-width:120px;display:inline-block">${esc(c.name)}</span></td><td>${U.ordinal(pos)}${move}</td><td style="white-space:nowrap">${r.w != null ? `${r.w}-${r.d}-${r.l}` : '—'}</td><td style="white-space:nowrap">${r.gf != null ? `${r.gf}–${r.ga}` : '—'}</td><td class="b">${r.pts}</td></tr>${
           won.length || info
             ? `<tr><td colspan="6" class="l tiny dim" style="padding:0 0 6px">${[
                 won.length ? `${esc(won.join(', '))}` : '',
@@ -595,10 +612,50 @@
         }`,
     );
     const titles = rows.filter((x) => x.won.length).length;
-    return `<div class="card"><div class="h3">Season by season</div><div class="tiny dim" style="margin-top:2px">${rows.length} season${rows.length === 1 ? '' : 's'} on record${titles ? ` · ${titles} with a trophy` : ''}</div><table class="t" style="margin-top:8px"><tr><th class="l">Season</th><th class="l">League</th><th>Pos</th><th style="white-space:nowrap">W-D-L</th><th style="white-space:nowrap">GF–GA</th><th>Pts</th></tr>${lines.join('')}</table>${!all && rows.length > 8 ? `<button class="btn sm block" style="margin-top:8px" data-act="clubHistory" data-id="${id}">All ${U.plural(rows.length, 'season')}</button>` : ''}</div>`;
+    return `<div class="card"><div class="h3">Season by season</div><div class="tiny dim" style="margin-top:2px">${rows.length} season${rows.length === 1 ? '' : 's'} on record${titles ? ` · ${titles} with a trophy` : ''}</div>${positionChart(rows)}<div class="tiny dim" style="margin-top:6px">Tap a season for its table.</div><table class="t" style="margin-top:4px"><tr><th class="l">Season</th><th class="l">League</th><th>Pos</th><th style="white-space:nowrap">W-D-L</th><th style="white-space:nowrap">GF–GA</th><th>Pts</th></tr>${lines.join('')}</table>${!all && rows.length > 8 ? `<button class="btn sm block" style="margin-top:8px" data-act="clubHistory" data-id="${id}">All ${U.plural(rows.length, 'season')}</button>` : ''}</div>`;
   };
   // The club's all-time leaders, from the squad, those who have retired and the club's legends: the top five scorers and
   // appearance makers, with the years they played and (for the current squad) how far from the next one up
+  // The squad by how each player came: home-grown first, then the buys (dearest first), frees, loans and the rest
+  const HOW = [
+    ['academy', 'Academy'],
+    ['bought', 'Bought'],
+    ['free', 'Free transfers'],
+    ['loan', 'On loan'],
+    ['moved', 'Joined, fee not known'],
+    ['early', 'Here from the start'],
+  ];
+  UI.squadBuiltCard = function (id) {
+    const sq = W.squad(id)
+      .filter((p) => !p.team)
+      .map((p) => ({ p, how: W.howJoined(p, id) }));
+    if (!sq.length) return '';
+    const note = (h) =>
+      h.k === 'loan'
+        ? S().clubs[h.from]
+          ? `from ${esc(S().clubs[h.from].name)}`
+          : ''
+        : h.k === 'bought'
+          ? `${U.money(h.fee)} · ${h.year}`
+          : h.year && h.k !== 'early'
+            ? String(h.year)
+            : '';
+    const groups = HOW.map(([k, label]) => ({
+      label,
+      list: sq.filter((x) => x.how.k === k).sort((a, b) => (b.how.fee || 0) - (a.how.fee || 0) || b.p.ca - a.p.ca),
+    })).filter((g) => g.list.length);
+    return `<div class="card"><div class="h3">How this squad was built</div>${groups
+      .map(
+        (g) =>
+          `<details style="border-top:1px solid var(--line);margin-top:6px"><summary class="row small" style="min-height:44px;cursor:pointer"><span class="grow b">${esc(g.label)}</span><b>${g.list.length}</b></summary>${g.list
+            .map(
+              ({ p, how }) =>
+                `<div class="row small tap" data-act="player" data-id="${p.id}" style="min-height:44px;gap:8px">${C.flag(p.nat)}<span class="grow ellip">${esc(W.name(p))} <span class="dim">${p.pos}</span></span><span class="dim tiny">${note(how)}</span></div>`,
+            )
+            .join('')}</details>`,
+      )
+      .join('')}</div>`;
+  };
   UI.clubLegendsCard = function (id) {
     const at = FM.Records.allTime(id);
     if (!at.all.length) return '';
@@ -622,7 +679,34 @@
           )
           .join('')}`
       : '';
-    return `<div class="card"><div class="h3">Club legends</div>${five('TOP SCORERS', at.scorers, (x) => x.goals, 'goals')}${five('MOST APPEARANCES', at.apps, (x) => x.apps, 'games', true)}${captains}</div>`;
+    // the armband season by season (as far back as the club's record of it goes)
+    const reigns = ((S().clubs[id] || {}).capt || []).slice().sort((a, b) => b.from - a.from || b.to - a.to);
+    const timeline =
+      reigns.length > 1
+        ? `<div class="small b dim" style="margin:10px 0 2px">CAPTAINS, SEASON BY SEASON</div>${reigns
+            .map(
+              (r) =>
+                `<div class="row small" style="padding:5px 0;border-top:1px solid var(--line)"><span class="dim" style="width:92px">${r.from === r.to ? r.from : `${r.from}–${r.to}`}</span><span class="grow ellip">${esc(r.name)}</span></div>`,
+            )
+            .join('')}`
+        : '';
+    return `<div class="card"><div class="h3">Club legends</div>${five('TOP SCORERS', at.scorers, (x) => x.goals, 'goals')}${five('MOST APPEARANCES', at.apps, (x) => x.apps, 'games', true)}${captains}${timeline}</div>`;
+  };
+  // One season's final table from the archive, the club picked out
+  UI.acts.seasonTable = (d) => {
+    const e = (S().archive || []).find((x) => x.year === +d.y),
+      c = e && e.comps && e.comps[d.cid];
+    if (!c || !c.table) return;
+    const rows = c.table
+      .map(
+        (r, i) =>
+          `<tr${r.id === d.id ? ' style="background:var(--card2);font-weight:700"' : ''}><td>${i + 1}</td><td class="l"><span class="ellip" style="max-width:150px;display:inline-block">${esc(S().clubs[r.id] ? S().clubs[r.id].name : 'A club since gone')}</span></td><td>${r.p ?? '—'}</td><td>${r.gd > 0 ? '+' : ''}${r.gd ?? '—'}</td><td class="b">${r.pts}</td></tr>`,
+      )
+      .join('');
+    UI.sheet(
+      `<div class="card"><table class="t"><tr><th>Pos</th><th class="l">Club</th><th>P</th><th>GD</th><th>Pts</th></tr>${rows}</table></div>`,
+      { title: `${c.name} ${e.label || e.year}` },
+    );
   };
   UI.acts.clubHistory = (d) =>
     UI.sheet(UI.clubSeasonsCard(d.id, true) + UI.clubLegendsCard(d.id), {
@@ -864,6 +948,7 @@
       ${allTimeCard}`;
     const secHistory = `${UI.graduatesCard ? UI.graduatesCard(id) : ''}${movesCard}
       ${UI.clubSeasonsCard(id)}
+      ${UI.squadBuiltCard(id)}
       ${UI.clubLegendsCard(id)}
       ${UI.loreCard ? UI.loreCard(c) : ''}
       ${UI.honoursCard(c)}`;

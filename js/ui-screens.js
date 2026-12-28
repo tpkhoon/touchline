@@ -4274,7 +4274,7 @@
       ${r.pens ? `<div class="center small dim">Penalties ${r.pens[0]}–${r.pens[1]}</div>` : ''}
       ${r.agg ? `<div class="center small b">Aggregate ${r.agg[0]}–${r.agg[1]}</div>` : ''}
       <div class="center small dim" style="margin:6px 0">${r.xg ? `xG ${r.xg[0]} – ${r.xg[1]}` : ''}${r.poss ? ` · Possession ${r.poss[0]}% – ${r.poss[1]}%` : ''}${r.weather ? ` · ${r.weather}` : ''}${r.att ? ` · ${r.att.toLocaleString()} crowd` : ''}${r.sim ? ` · ${FM.Tiers.LABEL[r.sim].toLowerCase()}` : ''}</div>
-      <div class="card flat">${r.goals.map((g) => `<div class="row small" style="padding:5px 0;gap:8px;align-items:flex-start"><span class="dim" style="width:40px;flex:none">${g.min || ''}</span>${tag(g.side)}<div class="grow"><b>${C.pname(P(g.pid))}</b>${g.pen ? ' <span class="dim">(pen)</span>' : ''}${g.ast && P(g.ast) ? `<div class="tiny dim">assist ${esc(W.short(P(g.ast)))}</div>` : ''}</div></div>`).join('') || `<div class="dim small center">${r.hg + r.ag ? 'Scorers not recorded' : 'No goals'}</div>`}</div>
+      <div class="card flat">${r.goals.map((g) => `<div class="row small" style="padding:5px 0;gap:8px;align-items:flex-start"><span class="dim" style="width:40px;flex:none">${g.min || ''}</span>${tag(g.side)}<div class="grow"><b>${C.pname(P(g.pid))}</b>${g.pen ? ' <span class="dim">(pen)</span>' : ''}${g.ast && P(g.ast) ? `<div class="tiny dim">assist ${esc(W.short(P(g.ast)))}</div>` : ''}${g.moves ? `<div class="tiny dim">after ${FM.Match.passMove(g.moves)}</div>` : ''}</div></div>`).join('') || `<div class="dim small center">${r.hg + r.ag ? 'Scorers not recorded' : 'No goals'}</div>`}</div>
       ${
         (r.cards || []).length
           ? `<div class="card flat"><div class="tiny dim" style="margin-bottom:4px">CARDS</div>${r.cards

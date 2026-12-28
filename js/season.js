@@ -2546,6 +2546,31 @@
     delete S.simNext;
     return n;
   };
+  // Your player of the season (the best average rating over enough games) and your top scorer, read before the season's
+  // figures are cleared
+  Sea.seasonStars = function (squad) {
+    const rating = (p) => p.season.rsum / p.season.apps,
+      most = Math.max(0, ...squad.map((p) => p.season.apps)),
+      regulars = squad.filter((p) => p.season.apps && p.season.apps >= Math.min(10, most)),
+      best = regulars.sort((a, b) => rating(b) - rating(a))[0],
+      scorer = squad.filter((p) => p.season.goals > 0).sort((a, b) => b.season.goals - a.season.goals)[0];
+    return {
+      poty: best ? { pid: best.id, name: W.name(best), apps: best.season.apps, rating: rating(best) } : null,
+      scorer: scorer ? { pid: scorer.id, name: W.name(scorer), goals: scorer.season.goals } : null,
+    };
+  };
+  // What your club did this season that was written down: the records it set, and the last few headlines about it
+  const RECORD_TITLE = /^(Club record|Club-record|Record crowd|Record season)/;
+  Sea.seasonNews = function (news, clubId, year) {
+    const mine = news.filter((n) => n.clubId === clubId && n.year === year && n.title);
+    return {
+      records: [...new Set(mine.filter((n) => RECORD_TITLE.test(n.title)).map((n) => n.title))].slice(0, 4),
+      headlines: mine
+        .filter((n) => n.type === 'headline' && !RECORD_TITLE.test(n.title))
+        .slice(0, 3)
+        .map((n) => n.title),
+    };
+  };
   Sea.endSeason = function () {
     Sea.testimonials();
     Sea.moveSpots(); // (the places in the continental cups, by coefficient, before they are handed out)
@@ -3008,6 +3033,8 @@
       promoted,
       relegated,
       objs,
+      stars: Sea.seasonStars(W.squad(club.id)),
+      news: Sea.seasonNews(S.news, club.id, S.year),
       sacked: club.boardConf < 20 + FM.Board.patience(club) * 1.2 && (relegated || (!firstSeason && missBy >= 1)),
     };
 
@@ -3276,7 +3303,7 @@
     FM.Finance.sponsorsTick(); // (a title sponsor's deal may have run out)
     FM.Analytics.newSeason();
     Object.values(S.clubs).forEach((cl) => ((cl.forms = undefined), (cl.lastDn = undefined))); // (the formations used are counted afresh; a new calendar has no last match)
-    FM.Transfers.endLoans();
+    const loanBuys = FM.Transfers.endLoans();
     FM.Youth.seasonReport(); // the academy report, before the season figures are cleared
     // retirements, contracts, history snapshot
     Object.values(S.players).forEach((p) => {
@@ -3494,6 +3521,11 @@
         if (c.balance < FM.Finance.adminThreshold(c)) FM.Failure.trouble(c); // administration, or the end of the club (FM.Failure)
       }
     });
+    // options taken up on loanees come out of the budgets just set
+    for (const [id, fee] of Object.entries(loanBuys)) {
+      const c = S.clubs[id];
+      if (c && (c.sim === 'full' || c.sim === 'light')) c.budget = Math.max(0, c.budget - fee);
+    }
     const uc = W.userClub();
     if (uc) {
       uc.budget = Math.max(5e5, FM.Finance.budgetFor(uc));
