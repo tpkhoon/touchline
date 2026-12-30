@@ -4570,6 +4570,8 @@
     'Head of Analytics',
     'Head Physio',
     'Sporting Director',
+    'Set-Piece Coach',
+    'Sports Psychologist',
     'Scout',
   ];
   const staffHubView =

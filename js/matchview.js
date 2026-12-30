@@ -131,7 +131,15 @@
           : gap <= -1.5
             ? 'They are the stronger side in the air: defend our corners tight and keep the ball on the ground.'
             : 'Level in the air: set pieces will be decided by the takers.';
-      spReport = `<div class="small dim" style="margin-top:8px;line-height:1.5">${theirs.length ? `Danger from corners: ${theirs.map((p) => `<b class="tap" data-act="player" data-id="${p.id}">${esc(W.short(p))}</b>`).join(', ')}. ` : ''}${verdict}</div>`;
+      const habit = FM.Match.cornerHabit(opp),
+        answer =
+          habit === 'zonal'
+            ? 'Against their zone, take our corners short.'
+            : habit === 'man'
+              ? 'Against man-to-man, aim our corners at the near or far post.'
+              : '';
+      const ours = { near: 'near post', centre: 'centre', far: 'far post', short: 'short' }[myTactic.corner] || 'mixed';
+      spReport = `<div class="small dim" style="margin-top:8px;line-height:1.5">${theirs.length ? `Danger from corners: ${theirs.map((p) => `<b class="tap" data-act="player" data-id="${p.id}">${esc(W.short(p))}</b>`).join(', ')}. ` : ''}${verdict}${answer ? ` ${answer} Ours are set to ${ours}.` : ''}</div>`;
     }
     const unavailable = nt
       ? FM.Intl.pool(me.code)

@@ -350,6 +350,85 @@
     return d;
   };
 
+  // ---------- The three-year plan ----------
+  // Two aims the board keep over three seasons, chosen by what the club is (its identity) and where it stands (a debt comes
+  // first). Judged when the third season ends, on top of that season's own demands.
+  B.PLAN = {
+    seasons: 3,
+    met: 8,
+    miss: -8,
+    wages: 0.65,
+    // what each kind of club wants first; the rest of the list stands in for an aim it has already reached
+    wants: {
+      oil: ['stadium', 'training'],
+      giant: ['stadium', 'training'],
+      historic: ['training', 'stadium'],
+      fan: ['wages', 'academy'],
+      youth: ['academy', 'training'],
+      selling: ['academy', 'wages'],
+      military: ['training', 'academy'],
+      fallen: ['training', 'wages'],
+    },
+    rest: ['training', 'academy', 'stadium', 'wages'],
+  };
+  // Can the club still move towards this aim? Returns the aim with its target, or null
+  const planAim = (k, club) => {
+    if (k === 'debt') return club.balance < 0 ? { k } : null;
+    if (k === 'wages') return FM.Finance.wageRatio(club) > B.PLAN.wages ? { k, target: B.PLAN.wages } : null;
+    const lvl = club.facilities[k];
+    return lvl < 5 ? { k, target: lvl + 1 } : null;
+  };
+  B.planText = (a) =>
+    a.k === 'debt'
+      ? 'Get the club out of debt'
+      : a.k === 'wages'
+        ? `Bring wages down to ${Math.round(a.target * 100)}% of revenue`
+        : `Raise the ${Sea().FAC[a.k].name.toLowerCase()} to level ${a.target}`;
+  B.planProgress = (a, club) => {
+    if (a.k === 'debt') return { ok: club.balance >= 0, status: `${U.money(club.balance)} in the bank` };
+    if (a.k === 'wages') {
+      const r = FM.Finance.wageRatio(club);
+      return { ok: r <= a.target, status: `${Math.round(r * 100)}% now` };
+    }
+    return { ok: club.facilities[a.k] >= a.target, status: `Level ${club.facilities[a.k]} now` };
+  };
+  // The plan in force for the club you manage, drawn up when there is none (a new job, or the last one has run out)
+  B.plan = function (club) {
+    const u = S().user,
+      y = S().year;
+    if (!u || !club) return null;
+    if (u.plan && u.plan.club === club.id && y <= u.plan.to) return u.plan;
+    const order = ['debt', ...(B.PLAN.wants[club.identity] || []), ...B.PLAN.rest],
+      aims = [];
+    for (const k of order) {
+      const a = aims.length < 2 && !aims.some((x) => x.k === k) && planAim(k, club);
+      if (a) aims.push(a);
+    }
+    u.plan = { club: club.id, from: y, to: y + B.PLAN.seasons - 1, aims };
+    if (aims.length)
+      FM.News.add({
+        type: 'board',
+        title: 'The board set out a three-year plan',
+        body: `${aims.map(B.planText).join('. ')}. They will judge it at the end of the ${u.plan.to}/${String((u.plan.to + 1) % 100).padStart(2, '0')} season.`,
+        clubId: club.id,
+      });
+    return u.plan;
+  };
+  // The season's end: nothing until the plan's last season, then each aim counts for or against you
+  B.judgePlan = function (club) {
+    const plan = B.plan(club);
+    if (!plan || S().year < plan.to || !plan.aims.length) return 0;
+    const rows = plan.aims.map((a) => ({ a, ok: B.planProgress(a, club).ok })),
+      d = U.sum(rows, (r) => (r.ok ? B.PLAN.met : B.PLAN.miss));
+    FM.News.add({
+      type: 'board',
+      title: rows.every((r) => r.ok) ? 'The three-year plan is delivered' : 'The three-year plan: the verdict',
+      body: rows.map((r) => `${r.ok ? 'Met' : 'Missed'}: ${B.planText(r.a)}`).join('. ') + '.',
+      clubId: club.id,
+    });
+    return d;
+  };
+
   // ---------- Meetings ----------
   B.MEETINGS = [
     { k: 'pre', at: 0, label: 'Pre-season board meeting' },
@@ -374,6 +453,7 @@
       b = board(),
       club = W.userClub();
     if (!s.calendar) return;
+    B.plan(club);
     const due = (m) => s.day >= Math.floor(s.calendar.length * m.at);
     // a new job (or the first day of a season): meetings already past for this club are skipped, so a manager who
     // arrives mid-season meets the board once, at the latest meeting due, not at every one he missed

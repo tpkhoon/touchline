@@ -209,8 +209,11 @@
     const u = S().user;
     u.neg = u.neg || {};
     const n = u.neg[p.id];
-    if (!n || n.year !== S().year || (n.until != null && S().day >= n.until))
-      u.neg[p.id] = { left: D.AGENTS[Co.agentOf(p).style].patience, year: S().year, until: null };
+    if (!n || n.year !== S().year || (n.until != null && S().day >= n.until)) {
+      // (within a season what the talks did to his price stays, and the other-offer moment is not played twice)
+      const same = n && n.year === S().year ? { ease: n.ease, moment: n.moment && { ...n.moment, open: false } } : {};
+      u.neg[p.id] = { left: D.AGENTS[Co.agentOf(p).style].patience, year: S().year, until: null, ...same };
+    }
     return u.neg[p.id];
   };
   // Remember each rejected package: how far off it was and what the agent asked for
@@ -236,6 +239,52 @@
       return true;
     }
     return false;
+  };
+  // ---------- A moment in the talks ----------
+  // After a refusal that came close, the agent may say another club has offered more: match it, call the bluff or walk away.
+  // Once a season for each player. Whether it is true is settled when it is said: nearly always when other clubs really are
+  // in for him, otherwise by the kind of agent (a showman bluffs often, a relative seldom).
+  Co.MOMENT = { close: 0.25, chance: 0.45, over: 1.08 };
+  Co.moment = (p) => {
+    const n = (S().user.neg || {})[p.id];
+    return n && n.year === S().year && n.moment && n.moment.open && !Co.blocked(p) ? n.moment : null;
+  };
+  Co.stir = function (p, club, t, ev, mode) {
+    const n = Co.patience(p),
+      need = Co.wageNeeded(p, club, t, mode);
+    if (n.moment || ev.gap > ev.need * Co.MOMENT.close || !need || Math.random() >= Co.MOMENT.chance) return;
+    const rivals = mode === 'renew' ? [] : FM.Market.rivals(p);
+    n.moment = {
+      claim: Math.ceil((need * Co.MOMENT.over) / 50) * 50,
+      real: rivals.length ? Math.random() < 0.85 : Math.random() >= (Co.agentInfo(p).bluff ?? 0.4),
+      who: rivals.length ? rivals[0].name : '',
+      open: true,
+    };
+  };
+  // choice: 'match' (the terms come back with his figure, to be offered), 'bluff' or 'walk'
+  Co.answerMoment = function (p, t, choice) {
+    const m = Co.moment(p);
+    if (!m) return { msg: 'That offer is no longer on the table.' };
+    const n = Co.patience(p),
+      who = m.who || 'the other club';
+    m.open = false;
+    if (choice === 'match') return { msg: '', terms: { ...t, wage: m.claim } };
+    if (choice === 'walk') {
+      n.left = 0;
+      n.until = S().day + 6;
+      if (!m.real) n.ease = Math.max(0.9, (n.ease || 1) * 0.94);
+      return { msg: 'You get up and leave the table. The agent will not take calls for 6 matchdays.', walked: true };
+    }
+    if (!m.real) {
+      n.ease = Math.max(0.9, (n.ease || 1) * 0.94);
+      return { msg: '"All right, there is no other offer." His price comes down.' };
+    }
+    n.ease = Math.min(1.1, (n.ease || 1) * 1.05);
+    const walked = Co.spendPatience(p);
+    return {
+      msg: `It was no bluff: ${who} really have offered more, and his price goes up.${walked ? ' The agent breaks off talks for 6 matchdays.' : ''}`,
+      walked,
+    };
   };
   // What a package costs season by season: wages (with the yearly rise), the bonuses you can expect him to earn, and
   // in the first season the signing-on and agent fees. Returns { rows: [{ label, wages, extras, total }], total,
@@ -364,6 +413,7 @@
     if (!ev.ok) {
       if (!ev.hard) Co.logDemand(p, ev, t);
       const walked = !ev.hard && Co.spendPatience(p);
+      if (!ev.hard && !walked) Co.stir(p, club, t, ev, 'transfer');
       // the agent's own proposal: the same package at the wage that would do it
       const need = !ev.hard && !walked ? Co.wageNeeded(p, club, t, 'transfer') : null;
       return {
@@ -426,6 +476,7 @@
     if (!ev.ok) {
       if (!ev.hard) Co.logDemand(p, ev, t);
       const walked = !ev.hard && Co.spendPatience(p);
+      if (!ev.hard && !walked) Co.stir(p, club, t, ev, 'renew');
       return {
         ok: false,
         msg:

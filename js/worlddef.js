@@ -2526,6 +2526,8 @@
       'Head of Analytics',
       'Head Physio',
       'Sporting Director',
+      'Set-Piece Coach',
+      'Sports Psychologist',
       'Scout',
     ];
     const perStaff = {};
@@ -3134,6 +3136,8 @@
     'Head of Analytics': 'analyst',
     'Head Physio': 'physio',
     'Sporting Director': 'director',
+    'Set-Piece Coach': 'setpiece',
+    'Sports Psychologist': 'psychologist',
   };
   const makeStaff = (d) => {
     const extra = { fn: d.fn, ln: d.ln, age: d.age, ability: d.ability };

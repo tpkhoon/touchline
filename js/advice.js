@@ -407,11 +407,165 @@
         text: `Fees and wages you pay ${pc(-(neg - 10) * 0.008)} · bids for your players ${pc((biz - 10) * 0.01)}`,
       };
     },
+    // Only a coach who is better than a poor one adds anything: none, and nothing changes
+    setpiece: (a, st) => {
+      const att = st ? Math.max(0, at(st, 'setPieces', a) - 8) * 0.015 : 0,
+        def = st ? Math.max(0, at(st, 'defending', a) - 8) * 0.012 : 0;
+      return {
+        att: 1 + att,
+        def: 1 - def,
+        text: st
+          ? `Set-piece chances ${pc(att)} · chances given away from set pieces ${pc(-def)}`
+          : 'Nobody in the post: the side rehearses its set pieces as it always has',
+      };
+    },
+    // nerves: the share of the Big-Match Nerves penalty taken away; clutch: added to a Clutch player's late finishing;
+    // lift: morale given each week to a player in a bad run
+    psychologist: (a, st) => {
+      const rec = st ? Math.max(0, at(st, 'recovery', a) - 8) : 0,
+        pr = st ? Math.max(0, at(st, 'pressure', a) - 8) : 0,
+        nerves = Math.min(0.8, pr * 0.08),
+        clutch = pr * 0.006,
+        lift = Math.round(rec * 0.6);
+      return {
+        nerves,
+        clutch,
+        lift,
+        text: st
+          ? `Big-match nerves ${pc(-nerves)} · Clutch players ${pc(clutch)} late on · morale +${lift} a week for players in a bad run`
+          : 'Nobody in the post: players work through bad runs and big occasions on their own',
+      };
+    },
     scout: () => ({ text: 'Finds and assesses players; better in the regions he knows' }),
   };
   St.impact = (key) => {
-    const st = St.get(key);
-    return St.IMPACT[key](st.ability ?? W.staffAbility(key), st.vacant ? null : (W.staffAttrs(st), st));
+    const st = St.get(key),
+      out = St.IMPACT[key](st.ability ?? W.staffAbility(key), st.vacant ? null : (W.staffAttrs(st), st)),
+      t = St.traitOf(st);
+    if (t && St.TRAITS[t].boost) St.TRAITS[t].boost(out, key);
+    return out;
+  };
+  // ---------- Staff traits ----------
+  // Something a member of staff brings beyond his attributes. A little under half have one, fixed by who he is (so a save
+  // from before traits has them too), and only for the roles listed
+  St.TRAITS = {
+    motivator: {
+      label: 'Motivator',
+      roles: ['assistant', 'coach', 'psychologist'],
+      text: 'lifts players whose morale is low',
+    },
+    youth: {
+      label: 'Youth developer',
+      roles: ['coach'],
+      text: 'the young come on faster',
+      boost: (x) => (x.young *= 1.08),
+    },
+    tactician: {
+      label: 'Tactician',
+      roles: ['assistant', 'setpiece'],
+      text: 'tactics and routines take hold better',
+      boost: (x, key) => (key === 'assistant' ? (x.fam *= 1.1) : (x.att += 0.03)),
+    },
+    disciplinarian: { label: 'Disciplinarian', roles: ['assistant', 'coach'], text: 'fewer bookings' },
+    bargain: {
+      label: 'Eye for a bargain',
+      roles: ['director'],
+      text: 'pays less for players',
+      boost: (x) => (x.buy -= 0.02),
+    },
+    rehab: {
+      label: 'Rehab specialist',
+      roles: ['physio'],
+      text: 'shorter layoffs',
+      boost: (x) => (x.layoff *= 0.93),
+    },
+  };
+  St.TRAIT_SHARE = 45; // per cent of staff with one
+  St.KNOWN = { ability: 14, days: 40 };
+  St.traitOf = (st) => {
+    const role = st && !st.vacant && D.STAFF_ROLES[st.role];
+    if (!role) return null;
+    if (st.trait !== undefined) return St.TRAITS[st.trait] ? st.trait : null;
+    const list = Object.keys(St.TRAITS).filter((k) => St.TRAITS[k].roles.includes(role.key)),
+      h = U.hash(`${st.id}:trait`);
+    return list.length && h % 100 < St.TRAIT_SHARE ? list[(h >>> 7) % list.length] : null;
+  };
+  // What you can see of it: a candidate's only if he is good enough to have a name for it; your own man's once you have
+  // worked with him a while
+  St.traitLine = (st) => {
+    const role = st && !st.vacant && D.STAFF_ROLES[st.role];
+    // (nothing is said for a job that has no traits, such as a scout's)
+    if (!role || !Object.values(St.TRAITS).some((x) => x.roles.includes(role.key))) return '';
+    const s = S(),
+      mine = Object.values(s.user.staff).includes(st.id),
+      known = mine
+        ? st.joinedDay === undefined || s.year > st.joined || s.day - st.joinedDay >= St.KNOWN.days
+        : st.ability >= St.KNOWN.ability,
+      t = St.traitOf(st);
+    if (!known) return mine ? 'Trait: you have not worked with him long enough to say' : 'Trait: not yet known';
+    return t ? `${St.TRAITS[t].label}: ${St.TRAITS[t].text}` : '';
+  };
+  St.has = (trait) => Object.values(S().user.staff).some((id) => id && St.traitOf(S().staff[id]) === trait);
+  // Bookings your side picks up, against the usual
+  St.cardsK = () => (St.has('disciplinarian') ? 0.85 : 1);
+  St.motivate = () => {
+    if (!St.has('motivator')) return;
+    for (const p of W.squad(S().user.clubId)) if (p.morale < 60) p.morale += 1;
+  };
+  // Goals from corners and free kicks, yours and against you, by season (kept for the club you manage)
+  St.noteSetPiece = (fx, g) => {
+    const s = S(),
+      u = s.user;
+    if (!u || g.type !== 'setpiece' || !u.clubId || (fx.h !== u.clubId && fx.a !== u.clubId)) return;
+    if (!u.spGoals || u.spGoals.club !== u.clubId) u.spGoals = { club: u.clubId, years: {} };
+    const y = (u.spGoals.years[s.year] = u.spGoals.years[s.year] || { f: 0, a: 0 });
+    y[(g.side === 0 ? fx.h : fx.a) === u.clubId ? 'f' : 'a']++;
+  };
+  // This season's tally, and the season before the coach joined (last season while there is no coach)
+  St.setPieceRecord = () => {
+    const s = S(),
+      u = s.user,
+      years = (u.spGoals && u.spGoals.club === u.clubId && u.spGoals.years) || {},
+      st = u.staff.setpiece && s.staff[u.staff.setpiece],
+      joined = st && st.joined;
+    const n = (x) => `${x.f} scored, ${x.a} conceded`,
+      beforeYear = (joined || s.year) - 1,
+      before = years[beforeYear];
+    return `Set-piece goals this season: ${n(years[s.year] || { f: 0, a: 0 })}.${
+      before
+        ? ` ${beforeYear === s.year - 1 ? 'Last season' : 'The season before this coach joined'}: ${n(before)}.`
+        : ''
+    }`;
+  };
+  // A week's work with the players in a bad run (the last three ratings averaging under SLUMP): morale comes back, and the
+  // feed says when one of them has played his way out of it
+  St.SLUMP = { in: 6.3, out: 6.8 };
+  St.mindWeek = () => {
+    const s = S(),
+      u = s.user,
+      st = u.staff.psychologist && s.staff[u.staff.psychologist];
+    if (!st) return void delete u.slumps;
+    const { lift } = St.impact('psychologist'),
+      was = new Set(u.slumps || []),
+      now = [],
+      out = [];
+    for (const p of W.squad(u.clubId)) {
+      if (p.form.length < 3) continue;
+      const f = U.avg(p.form.slice(-3));
+      if (f < St.SLUMP.in || (was.has(p.id) && f < St.SLUMP.out)) {
+        now.push(p.id);
+        if (p.morale < 75) p.morale = Math.min(75, p.morale + lift);
+      } else if (was.has(p.id)) out.push(p);
+    }
+    u.slumps = now;
+    if (out.length)
+      FM.News.add({
+        type: 'club',
+        title: `${out.map((p) => W.short(p)).join(', ')} out of a bad patch`,
+        body: `${st.fn} ${st.ln} had been working with ${out.length > 1 ? 'them' : 'him'}.`,
+        pid: out[0].id,
+        clubId: u.clubId,
+      });
   };
   St.compensation = (st) => U.roundMoney(st.wage * 8 * Math.max(1, st.contract - S().year + 1));
   St.hire = function (id) {
@@ -439,6 +593,8 @@
     }
     c.balance -= fee;
     st.contract = s.year + 2;
+    st.joined = s.year;
+    st.joinedDay = s.day;
     s.staffPool = s.staffPool.filter((x) => x !== id);
     FM.News.add({
       type: 'club',

@@ -474,20 +474,27 @@
     const cl = S().clubs[p.clubId],
       tb = cl && S().comps[cl.comp] && S().comps[cl.comp].table && S().comps[cl.comp].table[cl.id],
       played = (tb && tb.p) || FM.Season.gamesPlayed(p.clubId) || 30,
-      kept = p.season.apps >= played * pr.share * 0.8;
+      need = Math.ceil(played * pr.share * 0.8),
+      kept = p.season.apps >= need,
+      near = !kept && FM.People.nearMiss(p, need - p.season.apps, played);
+    // (a long injury that is still keeping him out excuses the miss)
+    if (!kept && p.inj && (p.inj.out || 0) >= 2) return;
     // (the season has already turned when this runs; his figures are the season just played, until they are cleared)
     FM.News.add({
       type: 'club',
-      title: kept ? W.name(p) + ' is glad you kept your word' : W.name(p) + ' says you broke your promise',
+      title:
+        W.name(p) +
+        (kept ? ' is glad you kept your word' : near ? ' wanted a few more games' : ' says you broke your promise'),
       body: kept
         ? 'He got the games you promised, and his agent says so.'
         : 'You promised him about a third of the matches and he played ' +
           U.plural(p.season.apps, 'game') +
-          '. His agent is not pleased.',
+          (near ? '. He fell just short, and he is not making a fuss.' : '. His agent is not pleased.'),
       pid: p.id,
       clubId: p.clubId,
     });
     if (kept) p.morale = Math.min(100, p.morale + 5);
+    else if (near) p.morale = Math.max(0, p.morale - 5);
     else {
       p.morale = Math.max(0, p.morale - 15);
       if (p.hid.amb >= 12) p.wantsOut = true;

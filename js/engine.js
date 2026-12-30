@@ -460,7 +460,8 @@
       if (this.big && W.hasTrait(p, 'Big Game Player')) f *= 1.06;
       if (this.bigGame && p.id === sd.star) f *= 1 + CAL.star;
       if (this.derby && W.hasTrait(p, 'Derby Specialist')) f *= 1.08;
-      if (this.big && W.hasTrait(p, 'Big-Match Nerves')) f *= 0.95;
+      if (this.big && W.hasTrait(p, 'Big-Match Nerves'))
+        f *= 1 - 0.05 * (sd.user && sd.club.sim !== 'nation' ? 1 - FM.Staff.impact('psychologist').nerves : 1);
       if (this.knockout && W.hasTrait(p, 'Cup Specialist')) f *= 1.05;
       if (this.minute <= 20 && W.hasTrait(p, 'Slow Starter')) f *= 0.93;
       if (sd.injured[p.id]) f *= 0.6;
@@ -1023,14 +1024,19 @@
         const SP = FM.D.SETPIECES;
         if (key === 'cor' && SP && FM.CAL.shotTable !== false) {
           // one real corner that ended in a shot: its delivery and its shot together, and the chance it was
-          const S = SP.corner.sample,
-            q = S.rows[U.randi(0, S.rows.length - 1)];
+          const S = SP.corner.sample;
           if (!S.mean) S.mean = S.rows.reduce((a, row) => a + row[4], 0) / S.rows.length;
+          // the side's routine, if it has one: a corner of that delivery, its chances scaled so that no delivery is better
+          // in itself (what a routine is worth depends on how the other side defends)
+          const z = SP.corner.zoneNames.indexOf(sd.tactic.corner),
+            own = z >= 0 && Match.cornerRows(S, z),
+            from = own || S,
+            q = from.rows[U.randi(0, from.rows.length - 1)];
           const flag = Math.random() < 0.5 ? -1 : 1, // the y = 0 flag or the other
             fy = (m) => (flag < 0 ? m / 68 : 1 - m / 68);
           cor = { flag, zone: SP.corner.zoneNames[q[6]], del: { x: 1 - q[0] / 105, y: fy(q[1]) }, head: !!q[5] };
           shotAt = { x: 1 - q[2] / 105, y: fy(q[3]) };
-          return (q[4] / S.mean) * OLD_XG.setpiece * CAL.spXg;
+          return (q[4] / from.mean) * OLD_XG.setpiece * CAL.spXg;
         }
         const t = SH && FM.CAL.shotTable !== false && SH.types[key];
         if (!t) return xg;
@@ -1053,8 +1059,10 @@
             sp === 'fk'
               ? 0.45 + (Md.spScore(spTaker.p, 'fk') / 20) * 0.7
               : 0.6 + (Md.spScore(spTaker.p, 'cor') / 20) * 0.45;
-        if (sd.user && sd.club.sim !== 'nation') xg *= FM.Staff.impact('analyst').sp; // rehearsed routines
+        if (sd.user && sd.club.sim !== 'nation') xg *= FM.Staff.impact('analyst').sp * FM.Staff.impact('setpiece').att; // rehearsed routines
+        if (od.user && od.club.sim !== 'nation') xg *= FM.Staff.impact('setpiece').def;
         // how the other side defends corners: zonal holds a shape but is open to a short one; man-to-man is as good as the marking
+        if (sp === 'cor') xg *= Match.cornerEdge(sd.tactic.corner, od.tactic.spDef);
         if (sp === 'cor' && od.tactic.spDef) {
           if (od.tactic.spDef === 'zonal') xg *= cor && cor.zone === 'short' ? 1.06 : 0.98;
           else {
@@ -1140,13 +1148,22 @@
         0.9,
       );
       if (type === 'longshot' && W.hasTrait(p, 'Flair')) pGoal += 0.03;
-      if ((this.minute >= 75 || type === 'penalty') && W.hasTrait(p, 'Clutch')) pGoal *= 1.1;
+      if ((this.minute >= 75 || type === 'penalty') && W.hasTrait(p, 'Clutch'))
+        pGoal *= 1.1 + (sd.user && sd.club.sim !== 'nation' ? FM.Staff.impact('psychologist').clutch : 0);
       if ((type === 'cross' || sp === 'cor') && W.hasTrait(p, 'Aerial Threat')) pGoal *= 1.1;
+      // (some goals now come off a body or a loose ball, so a clean shot goes in a little less often)
+      if (type !== 'penalty') pGoal *= Match.SCRAP.clean;
       let outcome,
-        howler = false;
+        howler = false,
+        scrap = '';
       if (Math.random() < pGoal) outcome = 'goal';
       else if (Math.random() < CAL.savedBase + xg * CAL.savedXg) outcome = 'saved';
       else outcome = Math.random() < 0.45 ? 'blocked' : 'wide';
+      // a blocked shot can take a wicked deflection and go in
+      if (outcome === 'blocked' && type !== 'penalty' && sp !== 'cor' && Math.random() < Match.SCRAP.deflect) {
+        outcome = 'goal';
+        scrap = 'deflection';
+      }
       // A rare keeper's error: a shot he should have saved slips through (worse hands and nerves, wet ball)
       const gk = this.onPitch(od).find(({ i }) => od.slots[i].t === 'GK');
       if (outcome === 'saved' && gk && type !== 'penalty') {
@@ -1226,8 +1243,9 @@
         big: xg >= 0.12 || outcome === 'goal' || (sp === 'fk' && outcome === 'saved'),
       };
       if (sp) ev.sp = sp;
+      if (scrap) ev.scrap = scrap;
       // a goal from open play that ends a long passing move (patient build-ups only): the passes it took, for the commentary
-      if (outcome === 'goal' && !sp && ['through', 'cross', 'cutback'].includes(type)) {
+      if (outcome === 'goal' && !sp && !scrap && ['through', 'cross', 'cutback'].includes(type)) {
         const P = Match.PASSING[sd.tactic.buildup],
           tail = { Possession: 7, Short: 4 }[sd.tactic.buildup];
         if (P && tail) ev.moves = Math.floor(U.rand(P.n[0], P.n[1] + 1 + tail));
@@ -1241,7 +1259,7 @@
         sd.goals++;
         sd.rating[p.id] += type === 'penalty' ? 0.75 : 1.1;
         // the last pass is not always an assist: the scorer carried it, or it took a deflection
-        if (assister && Math.random() >= (sp ? CAL.assistSp : CAL.assistRate)) ev.noAst = true;
+        if (assister && (scrap || Math.random() >= (sp ? CAL.assistSp : CAL.assistRate))) ev.noAst = true;
         if (assister && !ev.noAst) sd.rating[assister.p.id] += 0.6;
         // conceding: the keeper by how saveable it was, the defence by role
         this.onPitch(od).forEach(({ p: q, i }) => {
@@ -1257,7 +1275,9 @@
       if (assister && outcome !== 'goal') sd.rating[assister.p.id] += 0.1;
       ev.text = howler
         ? `Howler! ${W.short(gk.p)} lets ${W.short(p)}'s shot slip through his hands.`
-        : FM.Commentary.chance(ev, p, assister && assister.p, gk && gk.p, this);
+        : scrap
+          ? `${W.short(p)}'s shot takes a wicked deflection and loops in!`
+          : FM.Commentary.chance(ev, p, assister && assister.p, gk && gk.p, this);
       out.events.push(ev);
 
       if (this.live || this.o.track) {
@@ -1321,6 +1341,114 @@
             restart: outcome === 'wide' && gk ? 'gk' : undefined, // (a shot wide: a goal kick)
           };
         if (outcome === 'goal') out.script.push({ k: 'kickoff', side: 1 - side, to: this.ball.slot });
+      }
+      this.looseBall(ev, shooter.i, op.gk, tl, out);
+      return ev;
+    }
+    // A save that is not held, or a corner blocked in the crowd, can drop for a team-mate: a second shot from close in,
+    // with no assist. Its goals are a rebound or a scramble.
+    looseBall(first, fromSlot, keeping, tl, out) {
+      const corner = first.sp === 'cor' || first.type === 'setpiece',
+        live = first.outcome === 'saved' || (first.outcome === 'blocked' && corner);
+      if (!live || first.type === 'penalty' || first.sp === 'fk' || Math.random() >= Match.SCRAP.loose) return null;
+      const side = first.side,
+        sd = this.sides[side],
+        od = this.sides[1 - side];
+      const on = this.onPitch(sd).filter(({ i }) => sd.slots[i].t !== 'GK' && i !== fromSlot);
+      if (!on.length) return null;
+      const who = U.wpick(on, ({ p, i }) => {
+        const t = sd.slots[i].t;
+        return (
+          (t === 'CB' && corner ? 0.7 : { ST: 1, AM: 0.5, W: 0.45, WM: 0.3, CM: 0.25 }[t] || 0.1) *
+          (p.attrs.positioning + p.attrs.finishing)
+        );
+      });
+      const p = who.p,
+        gk = this.onPitch(od).find(({ i }) => od.slots[i].t === 'GK'),
+        xg = U.rand(0.2, 0.45),
+        finF = 0.75 + ((p.attrs.finishing + p.attrs.composure) / 40) * 0.5,
+        pGoal = U.clamp(xg * finF * (1.2 - (keeping / 20) * 0.4) * this.factor(sd, p), 0.05, 0.7),
+        outcome = Math.random() < pGoal ? 'goal' : Math.random() < 0.4 ? 'saved' : 'wide',
+        scrap = corner ? 'scramble' : 'rebound';
+      sd.shots++;
+      sd.xg += xg;
+      if (outcome !== 'wide') sd.sot++;
+      const ty = ((sd.types = sd.types || {})[first.type] = sd.types[first.type] || [0, 0, 0]);
+      ty[0]++;
+      ty[2] += xg;
+      if (outcome === 'goal') ty[1]++;
+      const at = { x: U.rand(0.92, 0.95), y: U.rand(0.42, 0.58) };
+      const ps = sd.ps[p.id];
+      if (ps) {
+        ps.sh++;
+        if (outcome !== 'wide') ps.sot++;
+        ps.xg = (ps.xg || 0) + xg;
+        ((sd.pshots = sd.pshots || {})[p.id] = sd.pshots[p.id] || []).push([
+          Math.round(at.x * 100) / 100,
+          Math.round(at.y * 100) / 100,
+          Math.round(xg * 100) / 100,
+          outcome === 'goal' ? 2 : outcome === 'saved' ? 1 : 0,
+        ]);
+      }
+      const gps = gk && od.ps[gk.p.id];
+      if (gps) {
+        gps.xga += xg;
+        if (outcome === 'saved') gps.sv++;
+        if (outcome === 'goal') gps.ga++;
+      }
+      const ev = {
+        k: outcome === 'goal' ? 'goal' : 'chance',
+        side,
+        type: first.type,
+        xg,
+        outcome,
+        pid: p.id,
+        min: first.min,
+        m: first.m,
+        mi: first.mi,
+        big: true,
+        scrap,
+      };
+      if (first.sp) ev.sp = first.sp;
+      const n = W.short(p),
+        lines = {
+          goal: corner
+            ? `Goalmouth scramble — ${n} forces it over the line!`
+            : `Only parried — ${n} pounces on the rebound!`,
+          saved: corner
+            ? `Scramble in the box, ${n} is denied from point-blank range!`
+            : `${n} follows up, saved again!`,
+          wide: corner ? `${n} swings at a loose ball and it flies over.` : `${n} puts the rebound wide!`,
+        };
+      ev.text = lines[outcome];
+      if (outcome === 'goal') {
+        sd.goals++;
+        sd.rating[p.id] += 1.1;
+        this.onPitch(od).forEach(({ p: q, i }) => {
+          od.rating[q.id] -= od.slots[i].t === 'GK' ? 0.2 : CONCEDE[od.slots[i].t] || 0;
+        });
+        ev.score = [this.sides[0].goals, this.sides[1].goals];
+      } else if (outcome === 'saved' && gk) od.rating[gk.p.id] += 0.08 + xg * 0.7;
+      out.events.push(ev);
+      if (this.live || this.o.track) {
+        this.shotLog.push({ side, pid: p.id, type: first.type, xg, outcome, m: tl.m, mi: first.mi, x: at.x, y: at.y });
+        // (the first shot's kick-off, if any, is not there: it did not go in)
+        out.script.push({
+          k: 'shot',
+          side,
+          from: who.i,
+          outcome,
+          xg,
+          type: first.type,
+          gk: gk && gk.i,
+          big: true,
+          at,
+          dead: null,
+        });
+        if (outcome === 'goal') {
+          this.ball = { side: 1 - side, slot: this.kickoffSlot(od), x: 0.5, y: 0.5 };
+          out.script.push({ k: 'kickoff', side: 1 - side, to: this.ball.slot });
+        } else this.ball = { side: 1 - side, slot: gk ? gk.i : 0, x: 0.05, y: 0.5 };
       }
       return ev;
     }
@@ -1386,7 +1514,8 @@
             press *
             (this.derby ? 1.4 : this.heated ? 1.2 : 1) *
             (sd.hot || 1) *
-            (sd.shoutExp ? sd.shoutExp.cards : 1)
+            (sd.shoutExp ? sd.shoutExp.cards : 1) *
+            (sd.user && sd.club.sim !== 'nation' ? FM.Staff.cardsK() : 1)
         ) {
           const on = this.onPitch(sd).filter(({ i }) => sd.slots[i].t !== 'GK');
           const o = U.wpick(
@@ -1580,7 +1709,8 @@
     }
     // The computer's manager reads the score late on and changes the side's shape: a lead of a goal after 70' (two after 60') is
     // protected with a low block and a defender-minded change, a deficit is chased with a high press, direct play and an attacking
-    // change. It is said in the commentary, and undone if the score swings back.
+    // change. The shape changes too: a back five to hold a lead, a second striker to chase one. It is said in the commentary,
+    // and undone if the score swings back.
     aiShape(sd, tl) {
       if (![60, 70, 78, 85].includes(tl.m)) return;
       const op = this.sides[1 - sd.idx],
@@ -1591,6 +1721,11 @@
       const cur = sd.aiMode;
       if (cur) {
         // back to how they started
+        if (cur.from) {
+          const was = sd.switched;
+          this.switchTactic(sd, cur.from);
+          sd.switched = was;
+        }
         sd.tactic.press = cur.press;
         sd.tactic.buildup = cur.buildup;
         sd.mods.att -= cur.att;
@@ -1599,6 +1734,17 @@
       }
       if (!want) return;
       const saved = { mode: want, press: sd.tactic.press, buildup: sd.tactic.buildup };
+      // (a side already set up that way, five at the back or two up front, keeps its shape; so does yours, in an instant
+      // result: your formation is your choice)
+      const now = sd.slots || [],
+        shape =
+          want === 'protect'
+            ? !String(sd.tactic.formation).startsWith('5') && '5-4-1'
+            : now.filter((x) => x.t === 'ST').length < 2 && '4-4-2';
+      if (shape && now.length && !sd.user) {
+        const from = sd.tactic;
+        if (this.changeFormation(sd, shape)) saved.from = from;
+      }
       if (want === 'protect') {
         sd.tactic.press = 'Low Block';
         Object.assign(saved, { att: -0.03, def: 0.04 });
@@ -1618,8 +1764,12 @@
         min: tl.label,
         text:
           want === 'protect'
-            ? `${name} sit deeper to protect the lead.`
-            : `${name} push men forward and go direct, chasing the game.`,
+            ? saved.from
+              ? `${name} go to a back five and sit deeper to protect the lead.`
+              : `${name} sit deeper to protect the lead.`
+            : saved.from
+              ? `${name} put a second striker on and go direct, chasing the game.`
+              : `${name} push men forward and go direct, chasing the game.`,
       });
       // a fresh pair of legs of the right kind: a forward on when chasing, the best defensive-minded player when protecting
       if (!sd.subsLeft || !sd.subWindows) return;
@@ -1886,7 +2036,24 @@
     return U.clamp(Math.round(raw), 1, 10);
   };
   // "an 11-pass move": the article goes by how the number is said (moves run well short of 80)
+  // Scrappy goals: how often a blocked shot deflects in, how often a save or a blocked corner leaves a loose ball, and how
+  // much less often a clean shot scores so that the goals in a match stay where they were
+  Match.SCRAP = { deflect: 0.022, loose: 0.08, clean: 0.9 };
   Match.passMove = (n) => `${[8, 11, 18].includes(n) ? 'an' : 'a'} ${n}-pass move`;
+  // The sampled corners of one delivery (zone z of FM.D.SETPIECES), with their own average
+  Match.cornerRows = (S, z) => {
+    const c = (S.byZone = S.byZone || []);
+    if (c[z] === undefined) {
+      const rows = S.rows.filter((r) => r[6] === z);
+      c[z] = rows.length ? { rows, mean: rows.reduce((a, r) => a + r[4], 0) / rows.length } : null;
+    }
+    return c[z];
+  };
+  // What a corner routine is worth against the way the other side defends them. Man-to-man is pulled apart at the posts
+  // and copes in the middle; a zone holds the box and gives up the short one (that is in the zonal rule itself). Against a
+  // side that mixes the two, nothing has an edge
+  Match.cornerEdge = (routine, spDef) =>
+    spDef === 'man' && routine ? { near: 1.07, far: 1.07, centre: 0.96, short: 0.96 }[routine] || 1 : 1;
   Match.cornerHabit = (club) => {
     if (club.tactic && club.tactic.spDef) return club.tactic.spDef;
     const h = [...String(club.id)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 10;

@@ -1446,6 +1446,17 @@
     'Head of Analytics': { key: 'analyst', effect: 'Moneyball insights and deeper post-match analysis' },
     'Head Physio': { key: 'physio', effect: 'Shorter injury layoffs' },
     'Sporting Director': { key: 'director', effect: 'Negotiates lower fees and wages' },
+    // (an optional post: nobody holds it until you hire, and an empty one changes nothing)
+    'Set-Piece Coach': {
+      key: 'setpiece',
+      effect: 'More from corners and free kicks, and less given away',
+      optional: true,
+    },
+    'Sports Psychologist': {
+      key: 'psychologist',
+      effect: 'Helps players out of bad form and through big games',
+      optional: true,
+    },
     Scout: { key: 'scout', effect: 'Finds and assesses players' },
   };
 
@@ -1493,6 +1504,14 @@
       ['business', 'Business'],
       ['judgingValue', 'Judging player value'],
       ['manMgmt', 'Man management'],
+    ],
+    'Set-Piece Coach': [
+      ['setPieces', 'Attacking set pieces'],
+      ['defending', 'Defending set pieces'],
+    ],
+    'Sports Psychologist': [
+      ['recovery', 'Restoring confidence'],
+      ['pressure', 'Preparing for big games'],
     ],
     Scout: [
       ['judgingAbility', 'Judging ability'],
@@ -6701,6 +6720,7 @@
       patience: 2,
       fee: 0.08,
       bonusW: 1,
+      bluff: 0.6, // how often "another club has offered more" is just talk
     },
     Pragmatic: {
       icon: 'handshake',
@@ -6709,6 +6729,7 @@
       patience: 4,
       fee: 0.05,
       bonusW: 1,
+      bluff: 0.25,
     },
     Family: {
       icon: 'house',
@@ -6717,6 +6738,7 @@
       patience: 5,
       fee: 0.03,
       bonusW: 0.9,
+      bluff: 0.15,
       longDeal: true,
     },
     Showman: {
@@ -6726,6 +6748,7 @@
       patience: 3,
       fee: 0.06,
       bonusW: 1.6,
+      bluff: 0.7,
     },
     Rookie: {
       icon: 'cap',
@@ -6734,6 +6757,7 @@
       patience: 5,
       fee: 0.03,
       bonusW: 1,
+      bluff: 0.5,
     },
   };
   // Agencies: a few brand names that work anywhere, and surname firms in the style of the agent's own country

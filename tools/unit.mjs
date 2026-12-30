@@ -1257,6 +1257,36 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
   eq(r.sd.mods, { att: 0, mid: 0, def: 0 }, 'and the changes to attack and defence are undone');
   r = shape(1, 1, 70);
   eq(r.events.length, 0, 'a level game at 70 minutes is left alone');
+  // the shape itself: a back five to hold a lead, a second striker to chase; yours is left alone in an instant result
+  const reshaped = (hg, ag, formation, strikers, user = false) => {
+    const sides = [mk(0, hg), mk(1, ag)],
+      asked = [];
+    Object.assign(sides[0], { user, slots: Array(strikers).fill({ t: 'ST' }) });
+    sides[0].tactic.formation = formation;
+    const fake = {
+      sides,
+      events: [],
+      aiShape: FM.Match.prototype.aiShape,
+      changeFormation: (sd, f) => {
+        asked.push(f);
+        sd.tactic = { ...sd.tactic, formation: f };
+        return true;
+      },
+      switchTactic: (sd, t) => (sd.tactic = t),
+    };
+    fake.aiShape(sides[0], { m: 78, label: "78'" });
+    return { asked, sides, fake, events: fake.events };
+  };
+  let s = reshaped(1, 0, '4-3-3', 1);
+  eq(s.asked, ['5-4-1'], 'a lead is held with a back five');
+  ok(/back five/.test(s.events[0].text), 'and the commentary says so');
+  s.sides[1].goals = 1;
+  s.fake.aiShape(s.sides[0], { m: 85, label: "85'" });
+  eq(s.sides[0].tactic.formation, '4-3-3', 'a level score puts the formation back');
+  eq(reshaped(1, 0, '5-3-2', 2).asked, [], 'a side with five at the back keeps its shape');
+  eq(reshaped(0, 1, '4-3-3', 1).asked, ['4-4-2'], 'a lone striker gets a partner when chasing');
+  eq(reshaped(0, 1, '4-4-2', 2).asked, [], 'two up front stay as they are');
+  eq(reshaped(1, 0, '4-3-3', 1, true).asked, [], 'your formation is your own');
 }
 
 // ---- matchday insight: the assistant names what the other side's chances have in common ----
@@ -1506,6 +1536,8 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
     keep = { ex: T.execute, ask: T.askPrice, wd: T.wageDemand, rc: T.regCheck, set: T.isSettled, own: FM.W.ownPlayer };
   const signed = [];
   T.execute = (p, to) => signed.push([p.id, to]);
+  const stretched = T.stretched;
+  T.stretched = () => false; // (these clubs have no accounts)
   T.askPrice = () => 1e6;
   T.wageDemand = () => 1e4;
   T.regCheck = () => () => true;
@@ -1593,6 +1625,7 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
     wageDemand: keep.wd,
     regCheck: keep.rc,
     isSettled: keep.set,
+    stretched,
   });
   FM.W.ownPlayer = keep.own;
   FM.W.squadTarget = sq;
@@ -2236,6 +2269,306 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
   }
 }
 
+// ---- a promise only just missed
+{
+  const was = W.hasTrait;
+  try {
+    W.hasTrait = (p, t) => p.t === t;
+    const near = (t, short, games) => FM.People.nearMiss({ t }, short, games);
+    eq(
+      [near('', 1), near('', 2), near('Loyal', 2), near('Mercenary', 1), near('', 2, 38), near('', 3, 38)],
+      [true, false, true, false, true, false],
+      'one game, two for a patient man, one in twenty over a season, none for a mercenary',
+    );
+  } finally {
+    W.hasTrait = was;
+  }
+}
+
+// ---- unrest reaches friends and the influential, never the whole squad
+{
+  const was = [W.hasTrait, W.squad, W.age, W.short, FM.Matchday.captainOf];
+  try {
+    const man = (id, nat, age, extra = {}) => ({ id, nat, age, morale: 50, ...extra });
+    const p = man('p', 'ENG', 24),
+      sq = [
+        p,
+        man('a', 'ENG', 25),
+        man('b', 'ENG', 32),
+        man('c', 'ESP', 24),
+        man('d', 'ESP', 30, { mentor: 'p' }),
+        man('e', 'FRA', 33, { t: 'Leader' }),
+        man('f', 'FRA', 20),
+      ];
+    W.hasTrait = (q, t) => q.t === t;
+    W.squad = () => sq;
+    W.age = (q) => q.age;
+    W.short = (q) => q.id;
+    FM.Matchday.captainOf = () => sq[6];
+    eq(FM.People.spread(p, 'c1'), ['d', 'a'], 'his mentee and a countryman of his age are his friends');
+    eq(
+      sq.map((q) => q.morale),
+      [50, 46, 50, 50, 46, 48, 48],
+      'friends lose most, the captain and a leader a little, the rest of the squad nothing',
+    );
+  } finally {
+    [W.hasTrait, W.squad, W.age, W.short, FM.Matchday.captainOf] = was;
+  }
+}
+
+// ---- another club has offered more: match it, call the bluff or walk away
+{
+  const Co = FM.Contracts,
+    wasS = FM.S,
+    was = [Co.agentOf, Co.agentInfo, Co.wageNeeded];
+  try {
+    FM.S = { day: 20, year: 2026, user: {} };
+    Co.agentOf = () => ({ style: 'Pragmatic' });
+    Co.agentInfo = () => ({ bluff: 0.25 });
+    Co.wageNeeded = () => 1000;
+    const p = { id: 'p1' },
+      open = (real) => {
+        FM.S.user.neg = {
+          p1: { left: 3, year: 2026, until: null, moment: { claim: 1100, real, who: '', open: true } },
+        };
+        return FM.S.user.neg.p1;
+      };
+    open(true);
+    eq(
+      Co.answerMoment(p, { wage: 900, years: 3 }, 'match').terms,
+      { wage: 1100, years: 3 },
+      'matching offers his figure',
+    );
+    eq(Co.moment(p), null, 'and the moment is over');
+    let n = open(false);
+    Co.answerMoment(p, {}, 'bluff');
+    eq([n.left, n.ease < 1], [3, true], 'a bluff called brings the price down and costs no patience');
+    n = open(true);
+    Co.answerMoment(p, {}, 'bluff');
+    eq([n.left, n.ease > 1], [2, true], 'calling a real offer a bluff puts the price up and costs patience');
+    n = open(false);
+    ok(Co.answerMoment(p, {}, 'walk').walked && Co.blocked(p), 'walking away ends the talks for now');
+    FM.S.day = 27;
+    eq(
+      [Co.patience(p).ease < 1, Co.moment(p)],
+      [true, null],
+      'back later, the lower price holds and it is not replayed',
+    );
+  } finally {
+    FM.S = wasS;
+    [Co.agentOf, Co.agentInfo, Co.wageNeeded] = was;
+  }
+}
+
+// ---- a loose ball after a save or a blocked corner: a second shot from close in
+{
+  const man = (id) => ({ id, ln: id, fn: '', attrs: { finishing: 12, composure: 12, positioning: 12 } });
+  const run = (first, chance = 1) => {
+    const was = FM.Match.SCRAP.loose;
+    FM.Match.SCRAP.loose = chance;
+    try {
+      const side = (idx) => ({
+        idx,
+        xi: [man('k' + idx), man('s' + idx)],
+        slots: [{ t: 'GK' }, { t: 'ST' }, { t: 'ST' }],
+        goals: 0,
+        shots: 0,
+        sot: 0,
+        xg: 0,
+        ps: {},
+        rating: { k0: 6, s0: 6, b0: 6, k1: 6, s1: 6, b1: 6 },
+      });
+      const sides = [side(0), side(1)],
+        out = { events: [], script: [] };
+      sides.forEach((sd) => sd.xi.push(man('b' + sd.idx)));
+      const fake = {
+        sides,
+        onPitch: (sd) => sd.xi.map((p, i) => ({ p, i })),
+        o: {},
+        factor: () => 1,
+        looseBall: FM.Match.prototype.looseBall,
+      };
+      const ev = fake.looseBall({ side: 0, type: 'cross', min: "60'", m: 60, ...first }, 1, 10, { m: 60 }, out);
+      return { ev, sd: sides[0], out };
+    } finally {
+      FM.Match.SCRAP.loose = was;
+    }
+  };
+  const r = run({ outcome: 'saved' });
+  eq([r.ev.scrap, r.ev.pid, r.sd.shots], ['rebound', 'b0', 1], 'a save can fall to a team-mate, not the man who shot');
+  eq(r.sd.goals, r.ev.k === 'goal' ? 1 : 0, 'and it counts only if it goes in');
+  eq(run({ outcome: 'blocked', sp: 'cor' }).ev.scrap, 'scramble', 'a blocked corner is a scramble');
+  eq(run({ outcome: 'blocked' }).ev, null, 'a block in open play is not a loose ball');
+  eq(run({ outcome: 'saved', type: 'penalty' }).ev, null, 'nor is a saved penalty');
+  eq(run({ outcome: 'saved' }, 0).out.events.length, 0, 'most saves are held');
+}
+
+// ---- a computer club over its wage limit moves its dearest spare man on
+{
+  const T = FM.Transfers;
+  const keep = { squad: W.squad, target: W.squadTarget, ratio: FM.Finance.wageRatio, ask: T.askPrice, S: FM.S };
+  try {
+    FM.S = { year: 2030 };
+    const man = (id, pos, ca, wage) => ({ id, pos, ca, pa: ca, wage, born: FM.S.year - 27 });
+    const sq = [man('gk', 'GK', 70, 900), man('gk2', 'GK', 50, 5000)];
+    for (let i = 0; i < 5; i++) sq.push(man('d' + i, 'CB', 70 - i, 1000 + i * 100));
+    W.squad = () => sq;
+    W.squadTarget = () => 8;
+    T.askPrice = () => 1e6;
+    FM.Finance.wageRatio = () => 0.9;
+    eq(T.stretched({}), true, 'past 85% of revenue a club is stretched');
+    const out = T.trimWages({ id: 'c', rep: 50, nat: 'ENG' }, []);
+    eq([out.id, out.listed], ['gk2', true], 'the dearest man outside the best eleven is listed');
+    FM.Finance.wageRatio = () => 0.6;
+    eq(T.stretched({}), false, 'and under it is not');
+  } finally {
+    Object.assign(W, { squad: keep.squad, squadTarget: keep.target });
+    FM.Finance.wageRatio = keep.ratio;
+    T.askPrice = keep.ask;
+    FM.S = keep.S;
+  }
+}
+
+// ---- the set-piece coach: nothing without one, and the goals are counted
+{
+  const St = FM.Staff;
+  const none = St.IMPACT.setpiece(6, null);
+  eq([none.att, none.def], [1, 1], 'an empty post changes nothing');
+  const good = St.IMPACT.setpiece(16, { attrs: { setPieces: 18, defending: 13 } });
+  eq(
+    [good.att, good.def].map((x) => Math.round(x * 100)),
+    [115, 94],
+    'a good one helps at both ends',
+  );
+  const keep = FM.S;
+  try {
+    FM.S = { year: 2031, staff: { s1: { joined: 2031 } }, user: { clubId: 'a', staff: { setpiece: 's1' } } };
+    const fx = { h: 'b', a: 'a' };
+    St.noteSetPiece(fx, { type: 'setpiece', side: 1 });
+    St.noteSetPiece(fx, { type: 'setpiece', side: 0 });
+    St.noteSetPiece(fx, { type: 'cross', side: 1 });
+    St.noteSetPiece({ h: 'x', a: 'y' }, { type: 'setpiece', side: 1 });
+    eq(FM.S.user.spGoals.years[2031], { f: 1, a: 1 }, 'yours and theirs, set pieces only');
+    FM.S.user.spGoals.years[2030] = { f: 4, a: 6 };
+    ok(/1 scored, 1 conceded\. Last season: 4 scored, 6 conceded/.test(St.setPieceRecord()), 'against last season');
+    FM.S.year = 2032;
+    ok(/before this coach joined: 4 scored/.test(St.setPieceRecord()), 'and against the one before he came');
+  } finally {
+    FM.S = keep;
+  }
+}
+
+// ---- the sports psychologist: nothing without one, and a bad run is worked on until it ends
+{
+  const St = FM.Staff;
+  const none = St.IMPACT.psychologist(6, null);
+  eq([none.nerves, none.clutch, none.lift], [0, 0, 0], 'an empty post changes nothing');
+  const keep = { S: FM.S, squad: W.squad, short: W.short, add: FM.News.add, impact: St.impact };
+  const news = [];
+  try {
+    const p = { id: 'p1', morale: 50, form: [5.8, 6, 6.1] };
+    FM.S = { staff: { s1: { fn: 'A', ln: 'B' } }, user: { clubId: 'a', staff: { psychologist: 's1' } } };
+    W.squad = () => [p];
+    W.short = () => 'Cole';
+    FM.News.add = (n) => news.push(n.title);
+    St.impact = () => ({ lift: 4 });
+    St.mindWeek();
+    eq([p.morale, FM.S.user.slumps], [54, ['p1']], 'a player in a bad run is lifted');
+    p.form = [6.5, 6.6, 6.7];
+    St.mindWeek();
+    eq([p.morale, news.length], [58, 0], 'and stays in his care until he is properly out of it');
+    p.form = [7, 7.1, 7.2];
+    St.mindWeek();
+    eq([p.morale, news, FM.S.user.slumps], [58, ['Cole out of a bad patch'], []], 'then the feed says so');
+  } finally {
+    Object.assign(W, { squad: keep.squad, short: keep.short });
+    FM.News.add = keep.add;
+    St.impact = keep.impact;
+    FM.S = keep.S;
+  }
+}
+
+// ---- the board's three-year plan
+{
+  const B = FM.Board;
+  const keep = { S: FM.S, add: FM.News.add, ratio: FM.Finance.wageRatio };
+  const news = [];
+  try {
+    FM.S = { year: 2030, user: {} };
+    FM.News.add = (n) => news.push(n.title);
+    FM.Finance.wageRatio = () => 0.8;
+    const club = { id: 'a', identity: 'selling', balance: -5, facilities: { academy: 5, training: 2, stadium: 3 } };
+    const plan = B.plan(club);
+    eq(
+      [plan.aims.map((a) => a.k), plan.to],
+      [['debt', 'wages'], 2032],
+      'a debt comes first; a full academy is passed over',
+    );
+    eq(B.plan(club), plan, 'and the plan stands');
+    eq([B.judgePlan(club), news.length], [0, 1], 'nothing is judged before the last season');
+    FM.S.year = 2032;
+    club.balance = 10;
+    eq(B.judgePlan(club), 0, 'one met, one missed');
+    FM.Finance.wageRatio = () => 0.5;
+    eq(B.judgePlan(club), 16, 'both met');
+    FM.S.year = 2033;
+    eq(B.plan(club).from, 2033, 'then a new plan is drawn up');
+  } finally {
+    FM.S = keep.S;
+    FM.News.add = keep.add;
+    FM.Finance.wageRatio = keep.ratio;
+  }
+}
+
+// ---- a corner routine answers how they defend
+{
+  const M = FM.Match;
+  eq(
+    [M.cornerEdge('near', 'man'), M.cornerEdge('centre', 'man'), M.cornerEdge('near', ''), M.cornerEdge('', 'man')],
+    [1.07, 0.96, 1, 1],
+    'the posts beat man-to-man; no routine, or a mixed defence, changes nothing',
+  );
+  const S = {
+    rows: [
+      [0, 0, 0, 0, 0.1, 0, 1],
+      [0, 0, 0, 0, 0.3, 0, 1],
+      [0, 0, 0, 0, 0.5, 0, 3],
+    ],
+  };
+  eq([M.cornerRows(S, 1).rows.length, M.cornerRows(S, 1).mean, M.cornerRows(S, 0)], [2, 0.2, null], 'by delivery');
+}
+
+// ---- staff traits
+{
+  const St = FM.Staff;
+  const keep = FM.S;
+  try {
+    const st = (id, role, extra) => ({ id, role, ability: 10, ...extra });
+    const many = Array.from({ length: 400 }, (_, i) => st('s' + i, 'First-Team Coach'));
+    const got = many.map(St.traitOf);
+    const share = got.filter(Boolean).length / got.length;
+    ok(share > 0.3 && share < 0.6, 'a little under half have a trait');
+    ok(
+      got.every((t) => !t || St.TRAITS[t].roles.includes('coach')),
+      'and only one that fits the job',
+    );
+    eq([St.traitOf(st('x', 'Scout')), St.traitOf({ vacant: true })], [null, null], 'none for a scout or an empty post');
+    FM.S = { year: 2031, day: 100, user: { staff: { coach: 'a' } }, staff: {} };
+    const mine = st('a', 'First-Team Coach', { trait: 'youth', joined: 2031, joinedDay: 90 });
+    FM.S.staff.a = mine;
+    ok(/not worked with him/.test(St.traitLine(mine)), 'your new man is not yet known');
+    FM.S.day = 130;
+    ok(/^Youth developer/.test(St.traitLine(mine)), 'after some weeks he is');
+    ok(/not yet known/.test(St.traitLine(st('b', 'First-Team Coach', { trait: 'youth' }))), 'a modest candidate');
+    eq([St.has('youth'), St.has('disciplinarian'), St.cardsK()], [true, false, 1], 'who is on the staff');
+    eq(St.traitLine(st('c', 'Scout')), '', 'a scout has no trait line');
+    mine.trait = 'disciplinarian';
+    eq(St.cardsK(), 0.85, 'a disciplinarian cuts the bookings');
+  } finally {
+    FM.S = keep;
+  }
+}
+
 // ---- a long passing move takes the right article
 eq(
   [9, 11, 12, 18].map((k) => FM.Match.passMove(k)),
@@ -2530,6 +2863,14 @@ eq(
     eq(r.bad, ['Rarely plays: more starts or a loan would help'], 'few games are named');
     eq(r.good, ['Trains like a model professional'], 'so is a good attitude');
     eq(r.title, 'Developing steadily', 'one each way');
+    const share = (mins) => Sea.playShare({ clubId: 'c1', season: { apps: 8, mins } });
+    eq([share(810), share(90), share(2000)], [0.9, 0.1, 1], 'playing time is a share of the minutes on offer');
+    eq(Sea.playShare({ season: { mins: 900 } }), 0, 'none without a club');
+    eq(
+      Sea.growthReasons({ ...p, season: { apps: 8, mins: 810 } }).good[0],
+      'Playing regularly',
+      'a regular is told so',
+    );
     const kid = Sea.growthReasons({ ...p, team: 'u18', season: { apps: 0, yapps: 8 } });
     eq(kid.bad, [], 'a youth-side player is not told he rarely plays');
     ok(kid.good.includes('Getting games in the youth side'), 'his youth games are named');

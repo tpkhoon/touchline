@@ -58,6 +58,36 @@
     return x;
   };
   Pe.openPromises = (pid) => (u().promises || []).filter((x) => x.state === 'open' && (!pid || x.pid === pid));
+  // Was a promise of games only just missed? One game short, two for a patient man, or one in twenty over a long season; a
+  // mercenary forgives nothing
+  Pe.nearMiss = (p, short, games = 0) =>
+    !W.hasTrait(p, 'Mercenary') &&
+    short <= Math.max(W.hasTrait(p, 'Loyal') || W.hasTrait(p, 'Model Professional') ? 2 : 1, Math.round(games * 0.05));
+  // ---------- Friendships ----------
+  // Who is close to whom in the dressing room, worked out from what is there (nothing is stored): a mentor and his youngster,
+  // countrymen, and players of an age. At most three, the closest first.
+  Pe.FRIENDS = 3;
+  const bond = (p, q) =>
+    (p.mentor === q.id || q.mentor === p.id ? 5 : 0) +
+    (p.nat === q.nat ? 2 : 0) +
+    (Math.abs(W.age(p) - W.age(q)) <= 2 ? 1 : 0);
+  Pe.friends = (p, clubId = p.clubId) =>
+    W.squad(clubId)
+      .filter((q) => q.id !== p.id && !q.team && bond(p, q) >= 3)
+      .sort((a, b) => bond(p, b) - bond(p, a) || String(a.id).localeCompare(String(b.id)))
+      .slice(0, Pe.FRIENDS);
+  // Unrest reaches his friends, and less so the influential men (the captain and the leaders), never the whole squad.
+  // Returns the names of the friends it reached.
+  Pe.spread = function (p, clubId = p.clubId) {
+    const friends = Pe.friends(p, clubId),
+      capt = FM.Matchday.captainOf(clubId),
+      hit = (q, n) => (q.morale = Math.max(0, q.morale - n));
+    friends.forEach((q) => hit(q, 4));
+    W.squad(clubId)
+      .filter((q) => q.id !== p.id && !q.team && !friends.includes(q) && (q === capt || W.hasTrait(q, 'Leader')))
+      .forEach((q) => hit(q, 2));
+    return friends.map((q) => W.short(q));
+  };
   function settle(x, kept, why, minor = false) {
     const p = P(x.pid);
     x.state = kept === null ? 'void' : kept ? 'kept' : 'broken';
@@ -94,13 +124,14 @@
       p.morale = Math.max(0, p.morale - (W.hasTrait(p, 'Loyal') ? 15 : 25));
       u().trust = Math.max(0, (u().trust ?? 60) - 8);
       if (p.hid.amb >= 12 || W.hasTrait(p, 'Mercenary')) p.wantsOut = true;
-      W.squad(c.id)
-        .filter((q) => q !== p && (W.hasTrait(q, 'Leader') || q.nat === p.nat))
-        .forEach((q) => (q.morale = Math.max(0, q.morale - 3)));
+      const side = Pe.spread(p, c.id),
+        taken = side.length
+          ? ` ${side.length > 1 ? `${side.slice(0, -1).join(', ')} and ${side.at(-1)} take` : `${side[0]} takes`} his side — your word counts for less now.`
+          : ' Your word counts for less now.';
       FM.News.add({
         type: 'dressing',
         title: `${W.name(p)} feels betrayed`,
-        body: `You promised him ${Pe.PROMISE[x.type].label.toLowerCase()}. ${why || ''}${Pe.quote(p, [x.type]) ? ` He remembers: ${Pe.quote(p, [x.type])}` : ''}${p.wantsOut ? ' He wants to leave.' : ''} Teammates have taken note — your word counts for less now.`,
+        body: `You promised him ${Pe.PROMISE[x.type].label.toLowerCase()}. ${why || ''}${Pe.quote(p, [x.type]) ? ` He remembers: ${Pe.quote(p, [x.type])}` : ''}${p.wantsOut ? ' He wants to leave.' : ''}${taken}`,
         pid: p.id,
         clubId: c.id,
       });
@@ -133,7 +164,7 @@
             x,
             false,
             `He has played ${p.season.apps - x.base} time(s) since.`,
-            x.target - p.season.apps === 1 && x.type === 'minutes' && !W.hasTrait(p, 'Mercenary'),
+            x.type === 'minutes' && Pe.nearMiss(p, x.target - p.season.apps),
           );
       } else if (x.type === 'contract') {
         if (p.contract > x.contract) settle(x, true);
@@ -146,8 +177,14 @@
         const rounds = s.comps[c.comp].fixtures.length;
         const games = Math.max(1, rounds - (x.year === s.year ? x.fromRound || 0 : 0));
         if (games < 6) return; // signed too late in the season to judge — carried over
-        const share = (p.season.lapps || 0) / games;
-        settle(x, share >= D.STATUS[x.status].share * 0.75, `He played ${Math.round(share * 100)}% of league games.`);
+        const played = p.season.lapps || 0,
+          need = Math.ceil(games * D.STATUS[x.status].share * 0.75);
+        settle(
+          x,
+          played >= need,
+          `He played ${Math.round((100 * played) / games)}% of league games.`,
+          Pe.nearMiss(p, need - played, games),
+        );
       }
     });
   };

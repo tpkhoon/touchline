@@ -544,8 +544,10 @@
     const roles = Object.entries(D.STAFF_ROLES).filter(([, r]) => r.key !== 'scout');
     const card = (st, role, key) => {
       const r = D.STAFF_ROLES[role];
-      return `<div class="card"><div class="row"><div style="font-size:26px">${st.vacant ? UI.ico('chair') : C.flag(st.nat)}</div><div class="grow"><div class="b">${esc(st.fn + ' ' + st.ln)}</div><div class="small dim">${esc(role)}${st.vacant ? '' : ` · ${esc(st.personality)} · age ${st.age}`}</div></div>${st.vacant ? '<span class="pill bad">Vacant</span>' : `<b>${U.money(st.wage)}/wk</b>`}</div>
-        <div class="row small" style="margin-top:10px"><span class="dim" style="width:64px">Ability</span><div class="grow">${C.bar((st.ability / 20) * 100, st.ability >= 15 ? 'var(--good)' : st.ability >= 10 ? 'var(--acc2)' : 'var(--bad)')}</div><b style="margin-left:8px">${U.staffText(st.judge || st.ability)}</b></div>
+      return `<div class="card"><div class="row"><div style="font-size:26px">${st.vacant ? UI.ico('chair') : C.flag(st.nat)}</div><div class="grow"><div class="b">${esc(st.vacant && r.optional ? 'Not appointed' : st.fn + ' ' + st.ln)}</div><div class="small dim">${esc(role)}${st.vacant ? '' : ` · ${esc(st.personality)} · age ${st.age}`}</div></div>${st.vacant ? `<span class="pill${r.optional ? '">Optional' : ' bad">Vacant'}</span>` : `<b>${U.money(st.wage)}/wk</b>`}</div>
+        ${st.vacant && r.optional ? '' : `<div class="row small" style="margin-top:10px"><span class="dim" style="width:64px">Ability</span><div class="grow">${C.bar((st.ability / 20) * 100, st.ability >= 15 ? 'var(--good)' : st.ability >= 10 ? 'var(--acc2)' : 'var(--bad)')}</div><b style="margin-left:8px">${U.staffText(st.judge || st.ability)}</b></div>`}
+        ${FM.Staff.traitLine(st) ? `<div class="small" style="margin-top:8px"><span class="pill">${esc(FM.Staff.traitLine(st))}</span></div>` : ''}
+        ${key === 'setpiece' ? `<div class="small" style="margin-top:8px">${FM.Staff.setPieceRecord()}</div>` : ''}
         ${st.regions ? `<div class="tiny dim" style="margin-top:6px">${esc(st.note || '')}</div><details style="margin-top:6px"><summary class="tiny dim" style="cursor:pointer;min-height:44px;display:flex;align-items:center">Where he knows players</summary>${UI.scoutRegionBars(st)}</details>` : ''}
         <div class="small" style="margin-top:6px">${esc(FM.Staff.IMPACT[key](st.ability, st.vacant ? null : (W.staffAttrs(st), st)).text)}</div>${UI.staffAttrsHtml(st)}${FM.People.callRecord(key) ? `<div class="tiny dim" style="margin-top:4px">On youth calls: ${FM.People.callRecord(key)}</div>` : ''}
         <div class="tiny dim" style="margin-top:4px">${r.effect}${st.vacant ? '' : ` · contract to ${st.contract}`}</div>
@@ -554,6 +556,7 @@
     const wageBill = U.sum(W.userStaff(), (x) => x.wage);
     // the weakest of the backroom, when it is clearly behind the rest (a vacant post counts as nothing)
     const ranked = roles
+      .filter(([, r]) => !(r.optional && FM.Staff.get(r.key).vacant))
       .map(([role, r]) => {
         const st = FM.Staff.get(r.key);
         return { role, ab: st.vacant ? 0 : st.ability, vacant: !!st.vacant };
@@ -647,6 +650,12 @@
   UI.acts.staffMarket = (d) => {
     const s = S(),
       role = d.role;
+    // (a save from before the post existed has nobody on offer for it until the pool is next renewed)
+    if (D.STAFF_ROLES[role].optional && !(s.staffPool || []).some((id) => s.staff[id] && s.staff[id].role === role))
+      for (let i = 0; i < 2; i++)
+        (s.staffPool = s.staffPool || []).push(
+          W.genStaff(role, W.staffNation(W.userClub().nat), { ability: U.randi(8, 17) }).id,
+        );
     const cands = (s.staffPool || [])
       .map((id) => s.staff[id])
       .filter((x) => x && x.role === role)
@@ -659,7 +668,7 @@
               st,
             ) => `<div class="card"><div class="row"><div style="font-size:24px">${C.flag(st.nat)}</div><div class="grow"><div class="b">${esc(st.fn + ' ' + st.ln)}</div><div class="small dim">${esc(st.personality)} · age ${st.age}</div></div><b>${U.money(st.wage)}/wk</b></div>
       <div class="row small" style="margin-top:8px"><span class="dim" style="width:64px">Ability</span><div class="grow">${C.bar(((st.judge || st.ability) / 20) * 100)}</div><b style="margin-left:8px">${U.staffText(st.judge || st.ability)}</b></div>
-      ${st.regions ? `<div class="tiny dim" style="margin-top:6px">${esc(st.note)}</div>` : ''}${UI.staffAttrsHtml(st)}
+      ${st.regions ? `<div class="tiny dim" style="margin-top:6px">${esc(st.note)}</div>` : ''}${FM.Staff.traitLine(st) ? `<div class="tiny" style="margin-top:6px">${esc(FM.Staff.traitLine(st))}</div>` : ''}${UI.staffAttrsHtml(st)}
       <button class="btn sm pri block" style="margin-top:10px" data-act="staffHire" data-id="${st.id}">Hire · ${U.money(U.roundMoney(st.wage * 4))} fee</button></div>`,
           )
           .join('') || '<div class="empty">Nobody available right now. The market refreshes each season.</div>'

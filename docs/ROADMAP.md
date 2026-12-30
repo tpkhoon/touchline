@@ -902,7 +902,7 @@ Priority order. Principle: make what the game already has remember what happened
 - [ ] Split a region off as a nation in the editor (Transnistria, Sardinia, Ajaccio)
 - [ ] Combine nations or regions into one in the editor (the home nations into Great Britain)
 - [ ] Tactical metas that differ in every save, with the optimal tempo shifting over the years
-- [ ] Staff traits (motivator, youth developer, tactician and more)
+- [x] Staff traits (motivator, youth developer, tactician and more): a little under half your backroom can have one of six (motivator, youth developer, tactician, disciplinarian, eye for a bargain, rehab specialist), each with a small real effect; a candidate's is known if he is good enough, your own man's after some weeks (`Staff.TRAITS`, js/advice.js). Coaches, physios and the backroom only: scouts and managers carry none yet
 - [x] More second divisions for nations that have only a top flight — done in the real formats pass: 113 divisions in the second, third and fourth tiers
 - [ ] AI clubs that plan their recruitment over the years; a regens rehaul
 - [ ] National youth pathways (academies, schools, universities, drafts)
@@ -915,44 +915,45 @@ Priority order. Principle: make what the game already has remember what happened
 
 Checked against the game: already in are AI clubs filling the positions they lack, selling surplus and replacing ageing starters before they decline, individual ageing clocks and career arcs, two scouts disagreeing, a manager profile built from what you do, AI managers settling in with a new tactic, and the long-run test. These are the rest, each a change to rules and text rather than a new screen.
 
-- [ ] Proportional reactions to broken promises: missing a target by one game earns a grumble, not a crisis, and an injury excuses it; the size of the reaction follows the size of the miss and the player's personality
+- [x] Proportional reactions to broken promises: missing a target by one game earns a grumble, not a crisis, and an injury excuses it; the size of the reaction follows the size of the miss and the player's personality
 - [x] Players remember what you told them: feed lines quote the talk or promise back ("You told me in January I'd get more games"), so a saved game reads as a conversation
 - [x] Renegotiating a promise: when things change (a better player signed, a long injury), one tap offers a new deal on the promise at a small cost in trust
-- [ ] Complaints spread through friendships: unrest reaches the player's friends and the influential teammates only, never the whole squad (builds on the relationships row)
+- [x] Complaints spread through friendships: unrest reaches the player's friends and the influential teammates only, never the whole squad (builds on the relationships row)
 - [x] The captain steps in first: before a minor issue becomes a dressing-room row, a card says the captain has had a word with him and offers one quick decision; a good captain settles more of them
-- [ ] AI clubs avoid bloated wage bills: they stop signing, sell or loan out surplus wages and renew less generously when the bill passes what their revenue carries (long-run test: no club carries a wage bill it cannot pay for twenty seasons)
-- [ ] Development leans more on playing time and coaching quality, on top of the individual ageing clocks and career arcs already in: the same prospect grows differently at a club that plays him
-- [ ] Fit for how we play: a report says when a good player suits the squad or the system badly (position, role, style), beyond his star rating
+- [x] AI clubs avoid bloated wage bills: past the board's own limit (85% of revenue) a computer club still fills a real squad gap but signs nobody else, sells or lists its dearest player outside the best eleven, renews with no raise and brings overpaid wages down faster (`T.stretched`, `T.trimWages`, js/transfers.js; `Sea.endSeason`)
+- [ ] Twenty-season check that no computer club carries a wage bill it cannot pay (a long-run test for `tools/longrun.mjs` on a detailed tier; so far measured over three seasons only)
+- [x] Development leans more on playing time: growth goes by the share of the minutes on offer a player has played, not by a count of appearances, so a regular pulls further ahead of a late substitute at the same average growth; training ground, coach, mentor and level of play count as before (`Sea.playShare`, `Sea.PLAY`, js/careers.js)
+- [x] Fit for how we play: a report says when a good player suits the squad or the system badly (position, role, style), beyond his star rating
 - [x] Role expectations in a report: a scout warns that a target will expect to be a key player, so a wasted negotiation is avoided
 - [x] Stats from weaker leagues count for less: a scouting report discounts numbers made in a weaker league by the league's strength, so the small leagues do not hand over every bargain
-- [ ] Staff take positions in the feed ("your Head of Youth wants Mace promoted"), alongside the disagreements already there, and only when it matters
-- [ ] A board with a long-term plan: aims over three years (reduce the debt, build the academy, a stadium) that fit the club's identity (Selling Club, Oil-Backed, Fan-Owned) and are judged alongside the season's league target, so the club card and the board agree
-- [ ] The world remembers: press questions that refer back to earlier events (the final lost, the player sold, the promise broken)
-- [ ] Transfer sagas that build over several weeks: interest, a bid, a refusal, a rival's offer and the outcome as a thread in the feed
-- [ ] Commentary that mentions past finals and meetings between the two clubs
+- [x] Staff take positions in the feed ("your Head of Youth wants Mace promoted"), alongside the disagreements already there, and only when it matters
+- [x] A board with a long-term plan: two aims over three seasons (clear the debt, bring wages down, raise the academy, training ground or stadium), chosen by the club's identity and what it has still to reach, shown under the season's objectives and judged in board confidence at the end of the third (`Board.plan`, `Board.judgePlan`, js/board.js)
+- [x] The world remembers: press questions that refer back to earlier events (the final lost, the player sold, the promise broken)
+- [x] Transfer sagas that build over several weeks: interest, a bid, a refusal, a rival's offer and the outcome as a thread in the feed
+- [x] Commentary that mentions past finals and meetings between the two clubs
 - [x] Captains become club legends: a long-serving captain's years as captain count towards the club's legends card and are told when he leaves
-- [ ] Rest defence as one choice: keep two, three or four back when we attack
-- [ ] AI managers adjust in the match (a back five to protect a lead, a second striker when chasing) and the commentary says so
+- [x] Rest defence as one choice: keep two, three or four back when we attack
+- [x] AI managers adjust in the match (a back five to protect a lead, a second striker when chasing) and the commentary says so
 - [x] Pressing every three days costs: tired players make mistakes late on, shown in the match and the squad's fitness, not through a new menu
-- [ ] Set-piece report: how the opposition defends and attacks corners and free kicks, and the routine that answers it
-- [ ] National-team chemistry: players who are often picked together play better together, a simple boost without a training-camp system
+- [x] Set-piece report: how the opposition defends and attacks corners and free kicks, and the routine that answers it (their aerial threats and how they defend corners in the match preview; corner routines on the tactics screen: near post, centre, far post or short, `Match.cornerRows`, `Match.cornerEdge`)
+- [x] National-team chemistry: players who are often picked together play better together, a simple boost without a training-camp system
 
 **Review ideas: variety, specialists, pathways and accessibility (external review, October 2026)**
 
 Checked against the game: the training-ground cap and stadium expansion, saved filters, Plan A and Plan B with the opposition report and its instructions, agent personalities with back-and-forth offers, fan mood, loan recalls and a system-wide reduced-motion setting are already in. These are the rest, each one small on a phone and each one visible to the player.
 
-- [ ] Scrappy goals: a rebound after a save, a deflected shot and a goalmouth scramble as outcomes of their own in the engine (not only commentary on a blocked shot), so results feel less samey
+- [x] Scrappy goals: a rebound after a save, a deflected shot and a goalmouth scramble as outcomes of their own in the engine (not only commentary on a blocked shot), so results feel less samey
 - [x] Build-up goals told as moves: a goal that follows a long passing sequence is described that way ("a ten-pass move ends with ...") in the commentary, key moments and match report
-- [ ] Set-piece coach: a specialist role with one job, more goals from corners and free kicks, shown as a visible result ("set-piece goals up from 4 to 9 since she joined")
-- [ ] Sports psychologist: a specialist role that helps players recover from bad form and handle big matches, pairing with the Big-Match Nerves and Clutch traits; each hire reports its effect in the feed
-- [ ] Youth hub with clear pathways: one card per youngster saying where he is, what comes next and who blocks him ("Mace (18), ready for first-team minutes in about a year, blocked by Fouda")
+- [x] Set-piece coach: an optional backroom post with attacking and defending ratings, more from your corners and free kicks and less given away, and a set-piece goals record (scored and conceded) against the season before he joined (`Staff.IMPACT.setpiece`, `Staff.noteSetPiece`, js/advice.js; js/engine.js)
+- [x] Sports psychologist: an optional backroom post that lifts the morale of players in a bad run, softens Big-Match Nerves and sharpens Clutch players late on, and says in the feed when one of them has played his way out of it (`Staff.IMPACT.psychologist`, `Staff.mindWeek`, js/advice.js; js/engine.js)
+- [x] Youth hub with clear pathways: one card per youngster saying where he is, what comes next and who blocks him ("Mace (18), ready for first-team minutes in about a year, blocked by Fouda")
 - [x] Loan objectives: one simple goal per loan ("15 league starts", "play as a striker"); the monthly loan report says whether it is on track and offers the recall if it is not
-- [ ] Negotiation moments with a little drama: at key points two or three choices (the agent says another club has offered more: match it, call the bluff or walk away), with the agent's personality changing how each deal goes
-- [ ] Tactics for the opponent: save a tactic as "use against high-pressing teams" or "use away at big clubs" and the assistant suggests it on the matchday screen when the opponent fits
+- [x] Negotiation moments with a little drama: at key points two or three choices (the agent says another club has offered more: match it, call the bluff or walk away), with the agent's personality changing how each deal goes
+- [x] Tactics for the opponent: save a tactic as "use against high-pressing teams" or "use away at big clubs" and the assistant suggests it on the matchday screen when the opponent fits
 - [x] Colour-blind mode: team colours on the pitch and in the match view stay distinguishable when both sides wear similar colours (red against red)
 - [x] Reduced motion setting inside the game: tones down the ball trail, slow motion and screen animations (the system's own setting is already honoured)
 - [x] Public comments show their effect: a press conference answer says what it did to the fans ("Fans approved of your defence of the captain: mood +3")
-- [ ] A visual of the ground growing: the stadium picture changes with each expansion and with the training ground's level
+- [x] A visual of the ground growing: the stadium picture changes with each expansion and with the training ground's level
 - [x] Saved searches that alert you: a saved filter ("young left-backs under 2M") tells you in the feed when a new player matches it
 
 **Identity and living world (external review, October 2026)**

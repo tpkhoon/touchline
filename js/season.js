@@ -991,6 +991,7 @@
       if (g.ast) S.players[g.ast].season.ast++;
       FM.Records.noteGoal(fx, g);
       Sea.noteGoalType(g, 'full');
+      FM.Staff.noteSetPiece(fx, g);
     });
     res.cards.forEach((c) => {
       const p = S.players[c.pid];
@@ -1897,6 +1898,10 @@
     Sea.finances();
     if (employed) {
       Sea.userMorale();
+      if (S.day % 6 === 0) {
+        FM.Staff.mindWeek();
+        FM.Staff.motivate();
+      }
       FM.People.staffDebate();
       FM.People.retireTalk();
     }
@@ -2991,7 +2996,11 @@
     const missBy = primary && !(primary.ok || (primary.promo && promoted)) ? Math.max(0, userPos - primary.min) : 0;
     // the board's verdict: each demand by its weight (the league aim and minimum count most), trophies, relegation
     club.boardConf = U.clamp(
-      club.boardConf + FM.Board.verdict(objs, promoted) + (trophies.length ? 20 : 0) - (relegated ? 35 : 0),
+      club.boardConf +
+        FM.Board.verdict(objs, promoted) +
+        FM.Board.judgePlan(club) +
+        (trophies.length ? 20 : 0) -
+        (relegated ? 35 : 0),
       0,
       100,
     );
@@ -3352,8 +3361,10 @@
           // veterans renew nearer their market wage (up to a quarter less); younger players never take a cut
           // and a player paid far above what this club pays for his ability comes down by up to a sixth a year, so wages do not only ratchet up
           const fair = W.wageFor(p, c);
-          p.wage =
-            W.age(p) >= 32
+          // (a club over its wage limit gives no raise, and brings an overpaid man down further)
+          p.wage = FM.Transfers.stretched(c)
+            ? Math.round(Math.max(Math.min(p.wage, fair), p.wage * 0.75) / 50) * 50
+            : W.age(p) >= 32
               ? Math.round(Math.max(fair, p.wage * 0.75) / 50) * 50
               : p.wage > fair * 1.1
                 ? Math.round(Math.max(fair, p.wage * 0.85) / 50) * 50
@@ -3390,7 +3401,7 @@
       // or the club has) comes a quarter of the way down to it each summer, half the way at a club whose wage bill has outgrown its
       // income. Without it a wage bill only ever rises, and clubs below the top drift into trouble
       if (c.sim === 'full' || c.sim === 'light') {
-        const k = FM.Finance.wageRatio(c) > 0.75 ? 0.5 : 0.25;
+        const k = FM.Transfers.stretched(c) ? 0.75 : FM.Finance.wageRatio(c) > 0.75 ? 0.5 : 0.25;
         for (const p of sq) {
           const fair = W.wageFor(p, c);
           if (p.wage > fair * 1.1) p.wage = Math.round((p.wage - (p.wage - fair) * k) / 50) * 50;

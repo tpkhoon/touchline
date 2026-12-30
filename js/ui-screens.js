@@ -1663,6 +1663,19 @@
       })
       .join('');
     return `<div class="sec"><div class="h3">Captain & set pieces</div></div><div class="card flat list" style="padding:4px 12px">${row('captPick', '', '©', 'Captain', capt, captNote)}${sp}</div>
+      <div class="row" style="margin:0 2px 8px"><span class="small dim grow">Our corners</span></div><div class="chips" style="margin-bottom:8px">${[
+        ['', 'Mixed'],
+        ['near', 'Near post'],
+        ['centre', 'Centre'],
+        ['far', 'Far post'],
+        ['short', 'Short'],
+      ]
+        .map(
+          ([v, l]) =>
+            `<button class="chip ${(T.corner || '') === v ? 'on' : ''}" data-act="corner" data-v="${v}" aria-pressed="${(T.corner || '') === v}">${l}</button>`,
+        )
+        .join('')}</div>
+      <div class="tiny dim" style="margin:0 2px 8px;line-height:1.5">A routine pays when it answers how they defend: short against a zone, the posts against man-to-man.</div>
       <div class="row" style="margin:0 2px 8px"><span class="small dim grow">Defending corners</span></div><div class="chips" style="margin-bottom:8px">${[
         ['', 'Mixed'],
         ['zonal', 'Zonal'],
@@ -1734,6 +1747,13 @@
     const T = S().user.tactic;
     if (d.v) T.spDef = d.v;
     else delete T.spDef;
+    UI.save();
+    UI.render();
+  };
+  UI.acts.corner = (d) => {
+    const T = S().user.tactic;
+    if (d.v) T.corner = d.v;
+    else delete T.corner;
     UI.save();
     UI.render();
   };
@@ -2083,7 +2103,8 @@
       return `<button class="btn sm" style="min-height:44px" data-act="${act}" data-id="${p.id}">${act === 'talk' ? 'Talk' : 'Renew'}</button>`;
     };
     const moodCard = () => {
-      const fs = FM.People.moodFactors(p);
+      const fs = FM.People.moodFactors(p),
+        friends = FM.People.friends(p);
       return `<div class="card"><div class="row"><div class="h3 grow">Mood</div><span class="small">${UI.moodFace(W.moraleLabel(p.morale)[1])} ${W.moraleLabel(p.morale)[0]}</span></div>${
         fs.length
           ? fs
@@ -2093,7 +2114,16 @@
               )
               .join('')
           : '<div class="small dim" style="margin-top:6px">Nothing in particular: he is settled.</div>'
-      }<div class="tiny dim" style="margin-top:6px">The biggest things moving his mood, with a rough size.</div></div>`;
+      }<div class="tiny dim" style="margin-top:6px">The biggest things moving his mood, with a rough size.</div>${
+        friends.length
+          ? `<div class="tiny dim" style="margin-top:8px">CLOSE TO</div>${friends
+              .map(
+                (q) =>
+                  `<div class="row small tap" data-act="player" data-id="${q.id}" style="min-height:44px;gap:8px;border-top:1px solid var(--line)">${C.flag(q.nat)}<span class="grow ellip">${esc(W.name(q))} <span class="dim">${q.pos} · ${W.age(q)}</span></span><span class="tiny dim">${p.mentor === q.id ? 'Mentor' : q.mentor === p.id ? 'Mentee' : ''}</span></div>`,
+              )
+              .join('')}<div class="tiny dim">If he is let down, they feel it too.</div>`
+          : ''
+      }</div>`;
     };
     // this season so far comes first, a row for each club he has played for in it (a mid-season move gets two), then the
     // finished seasons, newest first
@@ -4475,12 +4505,78 @@
     return rows ? `<div class="card"><div class="h3">World records</div>${rows}</div>` : '';
   };
   // The ground's story: opened, capacity changes over the save
+  // The ground from above, drawn from what the club has: the stands deepen with every seat added (a main stand first, then
+  // the other sides, the corners and upper tiers), and the training ground beside it has a pitch for each of its levels.
+  UI.groundShape = (cap) => ({
+    depth: Math.round(U.clamp(Math.sqrt(cap) / 9, 6, 36)),
+    sides: cap < 4000 ? 1 : cap < 9000 ? 2 : cap < 15000 ? 3 : 4,
+    corners: cap >= 30000,
+    tiers: cap >= 70000 ? 3 : cap >= 42000 ? 2 : 1,
+  });
+  UI.groundArt = function (c) {
+    if (!c.stadium) return '';
+    const g = UI.groundShape(c.stadium.cap),
+      d = g.depth,
+      col = esc(c.colors[0]),
+      trim = esc(c.colors[1]),
+      level = c.facilities ? c.facilities.training || 0 : 0,
+      building = c.building && (c.building.k === 'stadium' || c.building.k === 'training') ? c.building.k : '';
+    // the pitch sits at (x, y), w by h; the stands go round it
+    const x = 62,
+      y = 46,
+      w = 116,
+      h = 76;
+    const block = (bx, by, bw, bh) =>
+      `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="3" fill="${col}" stroke="var(--line)"/>`;
+    const sideRects = [
+      [x, y - d - 3, w, d, 0, 1], // the main stand
+      [x, y + h + 3, w, d, 0, -1],
+      [x - d - 3, y, d, h, 1, 0],
+      [x + w + 3, y, d, h, -1, 0],
+    ].slice(0, g.sides);
+    const stands = sideRects
+      .map(([sx, sy, sw, sh, ix, iy]) => {
+        let out = block(sx, sy, sw, sh);
+        // the upper tiers, marked by lines in the trim colour
+        for (let t = 1; t < g.tiers; t++) {
+          const o = (d * t) / g.tiers;
+          out += iy
+            ? `<path d="M${sx} ${sy + o}h${sw}" stroke="${trim}" stroke-width="2"/>`
+            : ix
+              ? `<path d="M${sx + o} ${sy}v${sh}" stroke="${trim}" stroke-width="2"/>`
+              : '';
+        }
+        return out;
+      })
+      .join('');
+    const corners = g.corners
+      ? [
+          [x - d - 3, y - d - 3],
+          [x + w + 3, y - d - 3],
+          [x - d - 3, y + h + 3],
+          [x + w + 3, y + h + 3],
+        ]
+          .map(([cx, cy]) => block(cx, cy, d, d))
+          .join('')
+      : '';
+    const pitch = (px, py, pw, ph) =>
+      `<g><rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="#1f6b39"/><g fill="none" stroke="#cfe8d6" stroke-width="1"><rect x="${px + 2}" y="${py + 2}" width="${pw - 4}" height="${ph - 4}"/><path d="M${px + pw / 2} ${py + 2}v${ph - 4}"/><circle cx="${px + pw / 2}" cy="${py + ph / 2}" r="${ph / 7}"/></g></g>`;
+    let train = '';
+    for (let i = 0; i < level; i++) train += pitch(248 + (i % 2) * 38, 28 + Math.floor(i / 2) * 30, 34, 23);
+    // from the third level the training ground has its own building
+    if (level >= 3) train += `<rect x="248" y="122" width="72" height="16" rx="3" fill="${col}" stroke="var(--line)"/>`;
+    const crane = (cx, cy) =>
+      `<g stroke="var(--warn)" stroke-width="3" fill="none"><path d="M${cx} ${cy}v-30h24M${cx} ${cy - 22}l10 -8M${cx + 20} ${cy - 30}v10"/></g>`;
+    const label = `${c.stadium.name}: ${c.stadium.cap.toLocaleString()} seats${level ? `, training ground level ${level}` : ''}${building ? ', building work under way' : ''}`;
+    return `<svg viewBox="0 0 330 168" role="img" aria-label="${esc(label)}" style="display:block;width:100%;height:auto;margin-top:10px">${stands}${corners}${pitch(x, y, w, h)}${train}${building === 'stadium' ? crane(14, 160) : building === 'training' ? crane(292, 164) : ''}<g fill="var(--ink3)" font-size="11" text-anchor="middle"><text x="120" y="166">Ground</text>${level ? `<text x="283" y="152">Training · ${level}</text>` : ''}</g></svg>`;
+  };
   UI.stadiumCard = function (c) {
     const st = FM.Records.stadium(c),
       first = st.hist[0];
     const grown = st.cap - first[2];
     return `<div class="card"><div class="row"><div class="h3 grow">${esc(st.name)}</div><span class="small dim">opened ${st.opened}</span></div>
       <div class="row small" style="margin-top:8px"><span class="grow muted">Capacity</span><b>${st.cap.toLocaleString()}</b>${grown > 0 ? `<span class="tiny" style="color:var(--good);margin-left:6px">+${grown.toLocaleString()} since ${first[0]}</span>` : ''}</div>
+      ${UI.groundArt(c)}
       ${st.hist
         .slice(1)
         .reverse()
@@ -4490,12 +4586,26 @@
         )
         .join('')}</div>`;
   };
+  // The board's three-year plan, under this season's objectives
+  function planRows(c) {
+    const B = FM.Board,
+      plan = B.plan(c);
+    if (!plan || !plan.aims.length) return '';
+    const season = (y) => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
+    return `<div class="h3" style="margin-top:14px">Three-year plan</div><div class="tiny dim">Judged at the end of ${season(plan.to)}</div>${plan.aims
+      .map((a) => {
+        const r = B.planProgress(a, c);
+        return `<div class="row small" style="margin-top:8px;align-items:flex-start"><span>${r.ok ? '✓' : '…'}</span><span class="grow">${esc(B.planText(a))}</span><span class="dim" style="margin-left:6px">${esc(r.status)}</span></div>`;
+      })
+      .join('')}`;
+  }
   function overviewView() {
     const c = club(),
       I = FM.Lore.identity(c.identity, c);
     const staff = Object.values(D.STAFF_ROLES)
       .filter((r) => r.key !== 'scout')
-      .map((r) => FM.Staff.get(r.key));
+      .map((r) => FM.Staff.get(r.key))
+      .filter((st) => !(st.vacant && D.STAFF_ROLES[st.role].optional));
     return `<div class="hero" style="--c1:${U.heroShade(c.colors[0])};--c2:${U.heroShade(c.colors[1])}"><div class="row">${C.crest(c, 64)}<div class="grow"><div class="h1">${esc(c.name)}</div><div class="small" style="opacity:.85;margin-top:4px">${c.nick ? `“${esc(c.nick)}” · ` : ''}${esc(c.stadium.name)} · ${c.stadium.cap.toLocaleString()}</div><div style="margin-top:8px"><span class="pill" style="background:rgba(0,0,0,.3);color:#fff;border:0">${UI.ico(I.icon)} ${esc(I.label)}</span> <span class="pill" style="background:rgba(0,0,0,.3);color:#fff;border:0">Rep ${U.repText(c.rep)}</span> ${UI.kindPill ? UI.kindPill(c) : ''}</div></div></div></div>
       <div class="card"><div class="h3">Club culture</div><div class="row small" style="margin-top:6px;gap:6px"><span>${UI.ico(I.icon)}</span><b>${esc(I.label)}</b></div><div class="small muted" style="margin-top:4px;line-height:1.5">${esc(FM.Cups.regional(I.fans, c.nat))}</div>
         ${c.policy ? `<div class="phrase"><span>${UI.ico('columns')}</span><span>${c.policy.military ? "The army's club: its squad is conscripts on national service, on loan from their own clubs" : `A <b>${esc(c.policy.label)}</b> club: it signs only players of ${esc(c.policy.label)} heritage, like Athletic Club`}</span></div>` : ''}
@@ -4509,7 +4619,7 @@
           (o) =>
             `<div class="row small" style="margin-top:8px;align-items:flex-start"><span>${o.ok ? '✓' : o.minOk ? '●' : '…'}</span><span class="grow">${esc(o.text)}${o.minText ? `<div class="tiny dim">At the very least: ${esc(o.minText)}</div>` : ''}</span><span class="pill ${o.weight === 'critical' ? 'bad' : o.weight === 'bonus' ? '' : 'warn'}">${esc(FM.Board.WEIGHT[o.weight || 'important'].label)}</span><span class="dim" style="margin-left:6px">${esc(o.status)}</span></div>`,
         )
-        .join('')}</div>
+        .join('')}${planRows(c)}</div>
       ${UI.honoursCard(c, 'No trophies in this save — yet.')}
       ${UI.loreCard ? UI.loreCard(c) : ''}
       ${UI.clubRecordsCard(c)}
@@ -4521,7 +4631,7 @@
     const c = club(),
       F = FM.Season.FAC;
     return (
-      `${c.building ? `<div class="warnline">Building: ${esc(F[c.building.k].name)} — ${c.building.weeks} week(s) left</div>` : ''}<div class="card flat list" style="padding:0 14px">` +
+      `${c.building ? `<div class="warnline">Building: ${esc(F[c.building.k].name)} — ${c.building.weeks} week(s) left</div>` : ''}<div class="card">${UI.groundArt(c)}</div><div class="card flat list" style="padding:0 14px">` +
       Object.entries(F)
         .map(([k, f]) => {
           const lvl = c.facilities[k],

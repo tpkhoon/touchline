@@ -300,7 +300,7 @@
       <div class="small dim" style="margin-top:6px">${renew ? `Current: ${U.money(p.wage)}/wk until ${p.contract}` : `Budget ${U.money(c.budget)} · Window ${FM.Season.windowOpen() ? '<b style="color:var(--acc)">open</b>' : '<b style="color:var(--bad)">closed</b>'}`}${dir.vacant ? '' : ` · ${esc(dir.fn + ' ' + dir.ln)} negotiating (${U.staffText(dir.ability)})`}</div>
       <div class="card flat row" style="margin-top:10px;padding:10px 12px"><span style="font-size:22px">${UI.ico(ag.icon)}</span><div class="grow"><div class="small b" data-nolink>${esc(ag.name)} · ${esc(ag.firm)}</div><div class="tiny dim">${esc(ag.style)} — ${esc(ag.desc)} Agent fee ${Math.round(ag.fee * 100)}%.</div></div><div class="tiny dim" style="text-align:right">Patience<br>${Co.blocked(p) ? '<b style="color:var(--bad)">Walked out</b>' : dots(pat.left, ag.patience)}</div></div>
       ${o.mode !== 'loan' ? talksLine(p) : ''}${extraLines}${tabs}${body}
-      ${msg ? `<div class="reply" style="margin-top:12px">${esc(msg)}</div>` : ''}${agentBtn}${cashBtn}
+      ${msg ? `<div class="reply" style="margin-top:12px">${esc(msg)}</div>` : ''}${o.mode !== 'loan' && o.mode !== 'pre' ? momentCard(p) : ''}${agentBtn}${cashBtn}
       <button class="btn pri block" style="margin-top:16px" data-act="submitOffer">${o.mode === 'loan' ? 'Propose loan' : o.mode === 'pre' ? 'Offer pre-contract' : renew ? 'Offer new contract' : p.clubId ? 'Submit offer' : 'Offer contract'}</button>`;
     if (document.querySelector('.sheet-wrap .offer-sheet')) {
       const b = document.querySelector('.sheet-wrap:last-child .sh-body');
@@ -308,6 +308,25 @@
       UI.refreshSheet(`<div class="offer-sheet">${html}</div>`);
       if (b) b.scrollTop = y;
     } else UI.sheet(`<div class="offer-sheet">${html}</div>`, { title: renew ? 'Contract talks' : 'Negotiation' });
+  };
+  // The agent says another club has offered more: three ways to answer
+  const momentCard = (p) => {
+    const m = Co.moment(p);
+    if (!m) return '';
+    const btn = (k, label, cls = '') =>
+      `<button class="btn block ${cls}" style="margin-top:8px;min-height:44px" data-act="ngMoment" data-v="${k}">${label}</button>`;
+    return `<div class="card" style="margin-top:12px;border-color:var(--warn)"><div class="h3">Another offer on the table</div><div class="small" style="margin-top:4px">"${m.who ? esc(m.who) : 'Another club'} will pay him ${U.money(m.claim)} a week. What are you going to do?"</div>${btn('match', `Match it: ${U.money(m.claim)}/wk`, 'pri')}${btn('bluff', 'Call the bluff')}${btn('walk', 'Walk away')}</div>`;
+  };
+  UI.acts.ngMoment = (d) => {
+    const o = UI._offer,
+      r = Co.answerMoment(P(o.pid), o.terms, d.v);
+    o.counterTerms = o.cashTerms = null;
+    if (r.terms) {
+      o.terms = r.terms;
+      return UI.acts.submitOffer();
+    }
+    UI.save();
+    UI.offerSheet(r.msg);
   };
   // What happened in earlier rounds of these talks
   const talksLine = (p) => {

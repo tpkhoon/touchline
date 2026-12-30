@@ -569,6 +569,39 @@
       .find((x) => T.canRegister(x, out));
     if (b) T.execute(out, b.id, fee, T.wageDemand(out, b));
   };
+  // A computer club whose wage bill has passed the board's own limit (FM.Finance.LIMIT.freeze of revenue) still fills a real gap
+  // in its squad, but signs nobody else, and moves its dearest player outside the best eleven on: sold to a smaller club that
+  // will take him, and otherwise listed
+  T.stretched = (c) => FM.Finance.wageRatio(c) > FM.Finance.LIMIT.freeze;
+  T.trimWages = function (c, clubs) {
+    const sq = W.squad(c.id);
+    if (sq.length <= W.squadTarget(c) - 2) return null;
+    const starters = new Set();
+    for (const g of Object.keys(STARTERS))
+      sq.filter((p) => D.POS_GROUP[p.pos] === g && !p.loan)
+        .sort((a, b) => T.outlook(b) - T.outlook(a))
+        .slice(0, STARTERS[g])
+        .forEach((p) => starters.add(p));
+    const out = sq
+      .filter((p) => !starters.has(p) && !p.loan && !p.service && W.age(p) >= 22)
+      .sort((a, b) => b.wage - a.wage)[0];
+    if (!out) return null;
+    const fee = U.roundMoney(T.askPrice(out) * 0.6);
+    const b = clubs
+      .filter(
+        (x) =>
+          x.id !== c.id &&
+          x.rep < c.rep &&
+          fee <= x.budget &&
+          W.squad(x.id).length < W.squadTarget(x) + 3 &&
+          !T.stretched(x),
+      )
+      .sort((x, y) => y.rep + (y.nat === c.nat ? 12 : 0) - (x.rep + (x.nat === c.nat ? 12 : 0)))
+      .find((x) => T.canRegister(x, out));
+    if (b) T.execute(out, b.id, fee, T.wageDemand(out, b));
+    else out.listed = true;
+    return out;
+  };
   T.outlook = (p) => {
     const a = W.age(p);
     return p.ca - Math.max(0, a - (p.pos === 'GK' ? 31 : 29)) * 3.5 + (a <= 21 ? Math.max(0, p.pa - p.ca) * 0.3 : 0);
@@ -789,7 +822,13 @@
       .slice(0, Math.max(1, Math.round((4 * full.length) / 110)))
       .forEach((p) => {
         const suitors = full
-          .filter((c) => W.levelFor(c.rep) >= p.ca - 8 && W.levelFor(c.rep) <= p.ca + 4 && W.squad(c.id).length < 26)
+          .filter(
+            (c) =>
+              W.levelFor(c.rep) >= p.ca - 8 &&
+              W.levelFor(c.rep) <= p.ca + 4 &&
+              W.squad(c.id).length < 26 &&
+              !T.stretched(c),
+          )
           .sort((a, b) => b.rep - a.rep);
         const c = suitors.find((x) => T.canRegister(x, p));
         if (c && Math.random() < 0.6 * W.dayScale() * share) T.execute(p, c.id, 0, T.wageDemand(p, c));
@@ -884,7 +923,13 @@
       if (!p || p.retired || !c || p.clubId === c.id || p.loan || W.ownPlayer(p) || T.isSettled(p)) continue;
       const fee = U.roundMoney(T.askPrice(p) * premium(p, c)),
         sq = W.squad(c.id);
-      if (Math.random() < 0.55 && c.budget >= fee && sq.length < W.squadTarget(c) + 3 && T.regCheck(c)(p)) {
+      if (
+        Math.random() < 0.55 &&
+        c.budget >= fee &&
+        sq.length < W.squadTarget(c) + 3 &&
+        T.regCheck(c)(p) &&
+        (W.isUser(c.id) || !T.stretched(c))
+      ) {
         T.execute(p, c.id, fee, T.wageDemand(p, c));
       } else if (W.isUser(p.clubId || '') || W.isUser(c.id))
         FM.News.add({
@@ -924,6 +969,7 @@
       .forEach((c) => {
         const sq = W.squad(c.id);
         if (T.fillGap(c, sq, mkt)) return; // squad gaps come first, while the window is open
+        if (T.stretched(c)) return void T.trimWages(c, full); // then nothing more until the wage bill is back in line
         if (sq.length >= W.squadTarget(c) + 5) return;
         const regOK = T.regCheck(c);
         if (T.succession(c, sq, mkt, full, regOK)) return; // then a successor for an ageing starter
@@ -982,7 +1028,7 @@
     // Netherlands, Belgium, South America, France) and selling clubs lose theirs most often, and the young and
     // improving are the ones the giants want.
     for (let i = quota(T.MARQUEE * k); i > 0; i--) {
-      const giants = full.filter((c) => c.rep >= 78 && c.budget > 1e7);
+      const giants = full.filter((c) => c.rep >= 78 && c.budget > 1e7 && !T.stretched(c));
       const g = giants.length && U.pick(giants);
       if (!g) break;
       const cands = Object.values(S.players).filter(
@@ -1040,6 +1086,7 @@
           W.levelFor(c.rep) <= star.ca + 4 && // he would start for them
           !rivalSale(star, c) &&
           price <= c.budget + Math.max(0, c.balance) * 0.6 &&
+          !T.stretched(c) &&
           T.canRegister(c, star),
       );
       if (!buyers.length) continue;

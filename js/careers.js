@@ -410,13 +410,13 @@
       bad = [],
       a = W.age(p);
     const games = Sea.gamesPlayed(club.id),
-      apps = p.season.apps;
+      share = Sea.playShare(p);
     if (p.team) {
       // a youth-side player plays his games there: no first-team appearances is not "rarely plays"
       if ((p.season.yapps || 0) >= 5) good.push('Getting games in the youth side');
     } else if (games >= 5) {
-      if (apps >= games * 0.6) good.push('Playing regularly');
-      else if (apps < games * 0.25) bad.push('Rarely plays: more starts or a loan would help');
+      if (share >= 0.55) good.push('Playing regularly');
+      else if (share < 0.2) bad.push('Rarely plays: more starts or a loan would help');
     }
     const k = Sea.challengeK(p);
     if (k >= 1.08) good.push('The level he plays at stretches him');
@@ -442,6 +442,11 @@
           : 'Developing steadily';
     return { title, good, bad };
   };
+  // Playing time, as the share of the minutes on offer that he has played: a regular is near 1, a late substitute near 0.
+  // (the first five games count as five, so one early start does not make him a regular)
+  Sea.PLAY = { base: 0.55, share: 0.6 };
+  Sea.playShare = (p) =>
+    p.clubId ? Math.min(1, (p.season.mins || 0) / (Math.max(5, Sea.gamesPlayed(p.clubId)) * 90)) : 0;
   Sea.develop = function (p, frac) {
     const S = FM.S;
     const club = p.clubId && S.clubs[p.clubId];
@@ -455,9 +460,10 @@
       head = Math.max(0, head);
       const coach = club && W.isUser(club.id) ? FM.Staff.impact('coach') : null;
       const train = (club ? club.facilities.training || 2 : 2) + (coach ? coach.dev : 0);
-      const mins = Math.min(0.45, p.season.apps * 0.03 + Math.min(0.15, (p.season.yapps || 0) * 0.008)); // youth-team games help a little
+      // minutes on the pitch matter most; youth-team games help a little
+      const mins = Sea.playShare(p) * Sea.PLAY.share + Math.min(0.15, (p.season.yapps || 0) * 0.008);
       const f =
-        0.55 +
+        Sea.PLAY.base +
         train * 0.09 +
         (p.hid.prof - 10) / 25 +
         mins +
