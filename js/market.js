@@ -115,6 +115,7 @@
       M.aiLoanBids();
       M.poachYouth();
       M.agentPush();
+      FM.People.requestDesk();
     }
     M.aiPreContracts();
     M.payDue();
@@ -221,6 +222,12 @@
   // Answer a desk decision. Returns { msg, offer: pid } (offer: open contract talks with him)
   M.resolve = function (n, i) {
     if (n.resolved) return { msg: 'Already decided.' };
+    // (a decision belongs to the club that was asked: one left behind by a sacking or a move is closed, never acted on)
+    if (!W.employed() || (n.clubId && n.clubId !== S().user.clubId)) {
+      n.resolved = '—';
+      n.reply = 'You left the club before answering.';
+      return { msg: n.reply };
+    }
     // (an out-of-range answer falls back to the default, then to the first choice)
     const ch = n.choices[i] || n.choices[n.def] || n.choices[0],
       p = S().players[n.pid];
@@ -243,7 +250,9 @@
                     ? (nn, k, pp) => FM.People.staffAnswer(nn, k, pp)
                     : n.kind === 'retire'
                       ? (nn, k, pp) => FM.People.retireAnswer(nn, k, pp)
-                      : () => ({ msg: '' })
+                      : n.kind === 'request'
+                        ? (nn, k, pp) => FM.People.requestAnswer(nn, k, pp)
+                        : () => ({ msg: '' })
     )(n, ch.k, p);
     n.reply = r.msg;
     return r;
@@ -1534,7 +1543,9 @@
         .filter((q) => D.POS_GROUP[q.pos] === g)
         .sort((a, b) => b.ca - a.ca)[g === 'GK' ? 0 : 2];
       // (his wish: a place as a starter, not a place in the rotation)
-      return (!best || best.ca <= p.ca + (wish.starter ? -1 : 2)) && W.squad(c.id).length < W.squadTarget(c) + 3;
+      // (keepers do not rotate: he goes only where he is at least as good as the first choice)
+      const slack = wish.starter ? -1 : g === 'GK' ? 0 : 2;
+      return (!best || best.ca <= p.ca + slack) && W.squad(c.id).length < W.squadTarget(c) + 3;
     });
     // the higher the level he'd still start at, the better for his development
     return fits.sort((a, b) => leagueTop(b) + b.rep * 0.5 - (leagueTop(a) + a.rep * 0.5))[0] || null;

@@ -540,6 +540,8 @@
     const xi = I.pool(code).slice(0, 11);
     return xi.length ? U.avg(xi, (p) => p.ca) : 40;
   };
+  // Every nation's strength, kept with each season so the generations can be read back later
+  I.strengths = () => Object.fromEntries(Object.values(S().nteams).map((t) => [t.code, Math.round(I.rating(t.code))]));
   // Stars at the international level: one scale for every national-team screen (the call-ups, the line-up, a nation's eleven). Three stars
   // is the average starter of the thirty-two best-ranked nations, by position group, as W.stars is for the league you manage in (against
   // which a whole national pool of a lower-league manager was five stars, and a player was a different rating in the line-up (his ability

@@ -202,6 +202,7 @@
     W.spell(p).loan = true;
     W.spell(p).signed = true;
     if (W.isUser(from.id)) p.loan.goal = T.loanGoal(p, to); // one simple goal for the loan
+    if (W.isUser(from.id) && W.age(p) <= 23) FM.People.threadStart(p, 'loan');
     p.morale = Math.min(100, p.morale + 6);
     if (W.isUser(toId)) S.user.knowledge[p.id] = 100;
     if (W.isUser(from.id) && S.user.tactic.lineup)
@@ -244,7 +245,8 @@
       // where he'd rank in his position group there
       const rank = W.squad(c.id).filter((q) => D.POS_GROUP[q.pos] === g && q.ca > p.ca).length;
       const need = g === 'GK' ? 1 : g === 'DEF' ? 4 : g === 'MID' ? 3 : 2; // starters in that group
-      if (rank > need) continue; // he'd sit on the bench
+      // he'd sit on the bench. A backup keeper never gets a game, so a keeper is only offered where he would be first choice
+      if (rank > need || (g === 'GK' && rank >= need)) continue;
       const starts = rank < need;
       const score =
         (starts ? 30 : 12) +

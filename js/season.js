@@ -2491,11 +2491,53 @@
     c.building = { k, weeks: Sea.facWeeks(k, lvl) };
     return true;
   };
+  // Your own club's move to a new ground: a season or so of building, paid up front. The new one is about 40% bigger,
+  // takes the name you choose and keeps the old one in its history
+  Sea.GROUND = { perSeat: 1500, weeks: 40, conf: 55, mood: 6 };
+  Sea.moveCost = (c) => Math.round((FM.Records.movedCap(c.stadium.cap) * Sea.GROUND.perSeat) / 1e5) * 1e5;
+  // Why the club cannot start building a new ground, or '' when it can
+  Sea.moveWhy = (c) => {
+    if (!c.city || !c.stadium) return 'The club has no town to build in';
+    if (FM.Records.stadium(c).moved) return 'The club has already moved once';
+    if (c.building) return 'Other building work is under way';
+    if (c.boardConf < Sea.GROUND.conf) return `The board need more confidence in you first (${Sea.GROUND.conf}%)`;
+    if (c.balance < Sea.moveCost(c)) return `It costs ${U.money(Sea.moveCost(c))}, more than the club has in the bank`;
+    return '';
+  };
+  Sea.startMove = function (suffix) {
+    const c = W.userClub();
+    if (Sea.moveWhy(c) || !FM.Records.GROUND_NAMES.includes(suffix)) return false;
+    const name = `${c.city} ${suffix}`;
+    if (name === c.stadium.name) return false;
+    c.balance -= Sea.moveCost(c);
+    c.building = { k: 'move', weeks: Sea.GROUND.weeks, name };
+    FM.News.add({
+      type: 'club',
+      title: `${c.name} are to move to a new ground`,
+      body: `Work starts on ${name}. It will take about ${U.plural(Sea.GROUND.weeks, 'week')}.`,
+      clubId: c.id,
+    });
+    return true;
+  };
   Sea.facilities = function () {
     const c = W.userClub();
     if (!c.building) return;
     if (--c.building.weeks <= 0) {
       const k = c.building.k;
+      if (k === 'move') {
+        const name = c.building.name;
+        delete c.building;
+        if (FM.Records.moveGround(c, name)) {
+          c.fanMood = Math.min(100, (c.fanMood ?? 60) + Sea.GROUND.mood);
+          FM.News.add({
+            type: 'club',
+            title: `${name} opens`,
+            body: `${c.name} leave ${c.stadium.was} for a ground that holds ${c.stadium.cap.toLocaleString()}.`,
+            clubId: c.id,
+          });
+        }
+        return;
+      }
       c.facilities[k]++;
       if (k === 'stadium') FM.Records.expandStadium(c, 6000, 'New stand');
       if (k === 'museum') W.nudgeRep(c, 1);
@@ -3053,6 +3095,7 @@
     // Summer international tournaments were played on the last days of the calendar
     if (S.nteams) {
       entry.intl = FM.Intl.seasonResults();
+      entry.strength = FM.Intl.strengths();
       summary.intl = entry.intl;
       FM.Intl.seasonEnd(entry);
     }
@@ -3326,6 +3369,7 @@
       Sea.mentorYear(p); // a year with a mentor: his habits rub off
       Sea.lateYear(p); // visibility, breakouts and the step up (while the season's numbers are still his)
       FM.Market.promiseCheck(p); // was a promise of games kept?
+      FM.People.threadYear(p); // what came of your choices
       p.shotsPrev = p.shots; // (last season's shots stay for his shot map until he has taken enough this season)
       p.shots = undefined;
       p.season = W.blankSeason();

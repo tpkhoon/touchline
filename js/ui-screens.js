@@ -1041,7 +1041,7 @@
     const g = x.createLinearGradient(0, 0, 1080, 1350);
     g.addColorStop(0, c.colors[0]);
     g.addColorStop(0.5, c.colors[0]);
-    g.addColorStop(1.3, c.colors[1]);
+    g.addColorStop(1, c.colors[1]);
     x.fillStyle = g;
     x.fillRect(0, 0, 1080, 1350);
     x.save();
@@ -1917,6 +1917,7 @@
     const p = P(pid);
     if (!p) return UI.toast('That player has retired.');
     UI._ptab = { pid, v: 'overview' };
+    FM.Scouting.sawPlayer(p.id);
     UI.sheet(playerHTML(p), { full: true, title: '' });
     const rep = S().user.reports[pid];
     if (rep) rep.isNew = false;
@@ -2141,8 +2142,8 @@
         : html;
     const secOverview = `${statStrip(p, v, own)}
       ${FM.Season.isIcon(p) ? `<div style="margin-bottom:6px"><span class="trait" title="${esc(`${U.plural(p.career.spells.at(-1).apps, 'appearance')} for ${esc(CL(p.clubId).name)}`)}">Club icon</span></div>` : ''}
-      ${v.traits.length || own ? `<div style="margin-bottom:8px">${(own ? p.traits : v.traits).map((t) => `<span class="trait" title="${esc(D.TRAITS[t].desc)}">${UI.ico(D.TRAITS[t].icon)} ${t}</span>`).join('')}${own ? `<span class="trait">${esc(p.personality)}</span>` : ''}</div>` : ''}
-      ${own ? `<div class="small dim" style="margin:-2px 2px 12px">${[...p.traits.map((t) => `<div style="margin-top:4px"><b>${esc(t)}.</b> ${esc(D.TRAITS[t].desc)}</div>`), p.personality && FM.W.PERSONALITY_DESC[p.personality] ? `<div style="margin-top:4px"><b>${esc(p.personality)}.</b> ${esc(FM.W.PERSONALITY_DESC[p.personality])}</div>` : ''].join('')}</div>` : ''}
+      ${v.traits.length || own ? `<div style="margin-bottom:8px">${(own ? p.traits : v.traits).map((t) => `<span class="trait" title="${esc(D.TRAITS[t].desc)}">${UI.ico(D.TRAITS[t].icon)} ${t}</span>`).join('')}${own && !p.traits.includes(p.personality) ? `<span class="trait">${esc(p.personality)}</span>` : ''}</div>` : ''}
+      ${own ? `<div class="small dim" style="margin:-2px 2px 12px">${[...p.traits.map((t) => `<div style="margin-top:4px"><b>${esc(t)}.</b> ${esc(D.TRAITS[t].desc)}</div>`), !p.traits.includes(p.personality) && FM.W.PERSONALITY_DESC[p.personality] ? `<div style="margin-top:4px"><b>${esc(p.personality)}.</b> ${esc(FM.W.PERSONALITY_DESC[p.personality])}</div>` : ''].join('')}</div>` : ''}
       ${report}
       ${p.totw ? `<div class="card"><div class="row small"><span class="grow">Team of the week</span><b>${p.totwY && p.totwY[0] === S().year ? p.totwY[1] : 0} this season · ${p.totw} career</b></div></div>` : ''}${
         p.form.length
@@ -2572,7 +2573,12 @@
     const worst = (p.injHist || []).slice().sort((a, b) => b[2] - a[2])[0];
     if (worst && worst[2] >= 8)
       out.push(`His longest layoff: ${worst[1].toLowerCase()}, ${U.plural(worst[2], 'week')} (${worst[0]}).`);
-    return `<div class="card"><div class="h3">Story so far</div><div class="small" style="margin-top:8px;line-height:1.6">${out.map(esc).join(' ')}</div></div>`;
+    return `<div class="card"><div class="h3">Story so far</div><div class="small" style="margin-top:8px;line-height:1.6">${out.map(esc).join(' ')}</div></div>${chainCard(p)}`;
+  }
+  // What came of your choices about him (FM.People.threadStart)
+  function chainCard(p) {
+    if (!p.chain || !p.chain.length) return '';
+    return `<div class="card"><div class="h3">What came of it</div>${p.chain.map((x) => `<div class="row small" style="padding:6px 0;border-top:1px solid var(--line);gap:8px"><span class="dim" style="width:44px">${x.y}</span><span class="grow">${esc(x.text)}</span></div>`).join('')}</div>`;
   }
   // Player of the month awards, grouped: "Player of the Month ×2 (Oct 2026, Jan 2027)"
   function honoursLine(p) {
@@ -4360,6 +4366,20 @@
         )
         .join('')}</div>`;
   }
+  // The rivalries the club has grown itself (the derby has its own line in "The club")
+  function rivalsCard(clubId) {
+    const list = FM.Records.rivalries(clubId);
+    if (!list.length) return '';
+    return `<div class="card"><div class="h3">Rivalries</div>${list
+      .map(
+        (r) =>
+          `<div class="row tap" style="padding:8px 0;min-height:44px;border-top:1px solid var(--line)" data-act="clubView" data-id="${r.id}"><div class="grow"><div class="small b">${esc(FM.S.clubs[r.id].name)}</div>${r.why.map(([y, t]) => `<div class="tiny dim">${y}: ${esc(t)}</div>`).join('')}</div><span class="pill">${r.level}</span></div>`,
+      )
+      .join(
+        '',
+      )}<div class="tiny dim" style="margin-top:8px">Cup knockouts, red cards, title races and player sales feed a rivalry; quiet summers cool it.</div></div>`;
+  }
+
   UI.screens.club = function () {
     // Out of work: only your own profile and the settings
     if (!club() && !['manager', 'settings'].includes(UI.sub.club)) UI.sub.club = 'manager';
@@ -4520,7 +4540,8 @@
       col = esc(c.colors[0]),
       trim = esc(c.colors[1]),
       level = c.facilities ? c.facilities.training || 0 : 0,
-      building = c.building && (c.building.k === 'stadium' || c.building.k === 'training') ? c.building.k : '';
+      work = c.building && (c.building.k === 'move' ? 'stadium' : c.building.k),
+      building = work === 'stadium' || work === 'training' ? work : '';
     // the pitch sits at (x, y), w by h; the stands go round it
     const x = 62,
       y = 46,
@@ -4584,7 +4605,34 @@
           ([y, what, cap]) =>
             `<div class="row small" style="padding:6px 0;border-top:1px solid var(--line)"><span class="dim" style="width:44px">${y}</span><span class="grow">${esc(what)}</span><b>${cap.toLocaleString()}</b></div>`,
         )
-        .join('')}</div>`;
+        .join('')}${moveRow(c, st)}</div>`;
+  };
+  // A new ground for your own club: the button, or how far the building has got
+  function moveRow(c, st) {
+    if (!W.isUser(c.id) || st.moved || !c.city) return '';
+    if (c.building && c.building.k === 'move')
+      return `<div class="warnline" style="margin-top:8px">Building ${esc(c.building.name)}: ${U.plural(c.building.weeks, 'week')} left</div>`;
+    return `<button class="btn sm block" style="margin-top:10px" data-act="groundMove">Move to a new ground</button>`;
+  }
+  UI.acts.groundMove = () => {
+    const c = club(),
+      Se = FM.Season,
+      why = Se.moveWhy(c),
+      cap = FM.Records.movedCap(c.stadium.cap);
+    UI.sheet(
+      `<div class="small muted" style="line-height:1.5">A new ground for ${cap.toLocaleString()} (now ${c.stadium.cap.toLocaleString()}), for ${U.money(Se.moveCost(c))} paid now. Building takes about ${U.plural(Se.GROUND.weeks, 'week')}. A bigger ground is harder to fill, and a club can move only once.</div>${
+        why
+          ? `<div class="warnline" style="margin-top:10px">${esc(why)}.</div>`
+          : `<div class="small dim" style="margin-top:12px">Choose its name to start work</div>${FM.Records.GROUND_NAMES.map((n) => (c.city + ' ' + n !== c.stadium.name ? `<button class="btn sm block" style="margin-top:8px" data-act="groundBuild" data-v="${n}">${esc(c.city)} ${esc(n)}</button>` : '')).join('')}`
+      }`,
+      { title: 'A new ground' },
+    );
+  };
+  UI.acts.groundBuild = (d) => {
+    if (!FM.Season.startMove(d.v)) return UI.toast('The work cannot start');
+    UI.closeAllSheets();
+    UI.save();
+    UI.render();
   };
   // The board's three-year plan, under this season's objectives
   function planRows(c) {
@@ -4613,7 +4661,9 @@
         <div class="row small" style="margin-top:10px"><span style="width:90px" class="dim">Fan mood</span><div class="grow">${C.bar(c.fanMood, C.moodColor(c.fanMood))}</div></div>
         <div class="row small" style="margin-top:8px"><span style="width:90px" class="dim">Board</span><div class="grow">${C.bar(c.boardConf, C.moodColor(c.boardConf))}</div></div></div>
       ${UI.boardroomCard()}
+      ${rivalsCard(c.id)}
       ${UI.clubSeasonsCard(c.id)}
+      <button class="btn sm block" style="margin-bottom:10px" data-act="footballWorld">Your football world</button>
       <div class="card"><div class="h3">Board objectives</div>${FM.Season.objectives(c)
         .map(
           (o) =>
@@ -4631,7 +4681,7 @@
     const c = club(),
       F = FM.Season.FAC;
     return (
-      `${c.building ? `<div class="warnline">Building: ${esc(F[c.building.k].name)} — ${c.building.weeks} week(s) left</div>` : ''}<div class="card">${UI.groundArt(c)}</div><div class="card flat list" style="padding:0 14px">` +
+      `${c.building ? `<div class="warnline">Building: ${esc(c.building.k === 'move' ? c.building.name : F[c.building.k].name)} — ${c.building.weeks} week(s) left</div>` : ''}<div class="card">${UI.groundArt(c)}</div><div class="card flat list" style="padding:0 14px">` +
       Object.entries(F)
         .map(([k, f]) => {
           const lvl = c.facilities[k],

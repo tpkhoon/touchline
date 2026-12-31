@@ -371,6 +371,7 @@
     const k = pairKey(a, b),
       h = (store().heat[k] = store().heat[k] || { v: 0, st: 0 });
     h.v += n;
+    if (why) h.why = [[S().year, why]].concat(h.why || []).slice(0, 3);
     const mine = W.isUser(a) || W.isUser(b),
       me = W.isUser(a) ? a : b,
       them = me === a ? b : a;
@@ -402,6 +403,67 @@
         });
     }
   };
+  // Selling one of your best to a club in the same country, or a title race that goes to the wire, feeds it too
+  R.SALE = { heat: 5, favourite: 3, best: 3 };
+  R.TITLE = { heat: 7, gap: 3, games: 20 };
+  R.onStarSale = function (p, fromId, toId) {
+    const from = club(fromId),
+      to = club(toId);
+    if (!isFull(fromId) || !isFull(toId) || from.nat !== to.nat || from.rival === toId) return;
+    // (he has already left: fewer than three better men stayed behind)
+    if (W.squad(fromId).filter((q) => q.id !== p.id && q.ca > p.ca).length >= R.SALE.best) return;
+    R.addHeat(
+      fromId,
+      toId,
+      R.SALE.heat + ((p.cult || 0) >= 10 ? R.SALE.favourite : 0),
+      `${to.name} took ${W.name(p)} from ${from.name}`,
+    );
+  };
+  // The pairs that fought out a title, read from the tables before the season closes them
+  R.titleRaces = function () {
+    const out = [];
+    for (const c of W.leagues()) {
+      if (!c.table || c.groupOf || c.torneos) continue;
+      const [a, b] = W.sortedTable(c);
+      if (!a || !b || a.p < R.TITLE.games || a.pts - b.pts > R.TITLE.gap) continue;
+      if (!isFull(a.id) || !isFull(b.id) || club(a.id).rival === b.id) continue;
+      out.push([a.id, b.id, a.pts - b.pts, c.name, c.id]);
+    }
+    return out;
+  };
+  // (done: the season as the archive has it. Where a play-off took the title from the table's leader, it was no two-horse race)
+  R.titleHeat = function (races, done) {
+    for (const [a, b, gap, comp, id] of races) {
+      const won = done && done[id] && done[id].champion;
+      if (won && won !== a) continue;
+      R.addHeat(
+        a,
+        b,
+        R.TITLE.heat,
+        `${club(a).name} beat ${club(b).name} to the ${comp} ${gap ? `by ${U.plural(gap, 'point')}` : 'with the points level'}`,
+      );
+    }
+  };
+  // Every rivalry a club has grown, the hottest first
+  R.rivalries = function (clubId) {
+    const heat = (S().records && S().records.heat) || {},
+      out = [];
+    for (const k in heat) {
+      const ids = k.split('|');
+      if (!ids.includes(clubId)) continue;
+      const id = ids[0] === clubId ? ids[1] : ids[0],
+        h = heat[k];
+      if (!club(id) || h.v < R.EMERGING / 2) continue;
+      out.push({
+        id,
+        v: h.v,
+        level: h.v >= R.RIVALRY ? 'Rivals' : h.v >= R.EMERGING ? 'A rivalry is building' : 'Some needle',
+        why: h.why || [],
+      });
+    }
+    return out.sort((a, b) => b.v - a.v);
+  };
+
   // New season: rivalries cool unless they are fed
   R.seasonEnd = function () {
     const r = S().records;
@@ -430,6 +492,7 @@
   // ---------- Transfer records ----------
   R.onTransfer = function (p, fromId, toId, fee) {
     if (!(fee > 0)) return;
+    if (fromId) R.onStarSale(p, fromId, toId);
     const s = S(),
       name = W.name(p),
       rec = { pid: p.id, name, fee, year: s.year };
@@ -925,16 +988,18 @@
   };
   // A club moves to a new ground: a new name, a new opening year and about 40% more seats; the old name is kept (stadium.was)
   // and the move is entered in the ground's history. Returns false for a club that has no ground to leave or has moved already.
-  R.moveGround = function (c) {
+  R.GROUND_NAMES = ['Arena', 'Park', 'Stadium', 'Dome'];
+  R.movedCap = (cap) => Math.round((cap * 1.4) / 500) * 500;
+  R.moveGround = function (c, chosen) {
     const st = c.stadium && R.stadium(c);
     if (!st || !c.city || st.moved) return false;
-    const name = `${c.city} ${U.pick(['Arena', 'Park', 'Stadium', 'Dome'])}`;
+    const name = chosen || `${c.city} ${U.pick(R.GROUND_NAMES)}`;
     if (name === st.name) return false;
     st.was = st.name;
     st.name = name;
     st.moved = S().year;
     st.opened = S().year;
-    st.cap = Math.round((st.cap * 1.4) / 500) * 500;
+    st.cap = R.movedCap(st.cap);
     st.hist.push([S().year, `Moved to ${name}`, st.cap]);
     return true;
   };
@@ -1131,7 +1196,8 @@
   FM.Season.endSeason = function () {
     // the awards are worked out from this season's numbers before the season closes them
     const wxi = R.worldXI(),
-      lg = {};
+      lg = {},
+      races = R.titleRaces();
     for (const c of W.leagues()) lg[c.id] = R.leagueAwards(c.id);
     const out = endSeason.apply(this, arguments);
     const e = S().archive && S().archive[S().archive.length - 1];
@@ -1147,6 +1213,7 @@
         pid: wxi.best ? wxi.best.pid : undefined,
       });
     R.seasonEnd();
+    R.titleHeat(races, e && e.comps); // (after the cooling, so this summer's race is still warm)
     return out;
   };
 })();

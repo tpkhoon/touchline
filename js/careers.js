@@ -301,8 +301,67 @@
     const club = p.clubId && FM.S.clubs[p.clubId];
     return !!club && !p.retired && W.age(p) <= 28 && p.ca >= W.levelFor(club.rep) + 5 && Sea.vis(p) < 45;
   };
+  // ---------- Traits that read a player's age and his club ----------
+  // How far above his club's level an ambitious young player is (0 when it does not trouble him)
+  Sea.RESTLESS = { age: 28, gap: 4 };
+  Sea.restless = (p, club) => {
+    if (!club || !W.hasTrait(p, 'Ambitious') || W.age(p) > Sea.RESTLESS.age) return 0;
+    const gap = p.ca - W.levelFor(club.rep);
+    return gap >= Sea.RESTLESS.gap ? Math.round(gap) : 0;
+  };
+  Sea.atHome = (p, club) => !!club && (club.nat === p.nat || club.nat === p.nat2);
+  // How hard he takes being left out: the young and hungry worse, the old hand better
+  Sea.benchK = (p) =>
+    (W.hasTrait(p, 'Needs Game Time') ? 1.6 : 1) *
+    (W.hasTrait(p, 'Troublemaker') ? 1.4 : 1) *
+    (W.hasTrait(p, 'Ambitious') && W.age(p) <= 23 ? 1.3 : 1) *
+    (W.age(p) >= 33 ? 0.6 : 1);
+  // What he asks to stay, against what another man would
+  Sea.traitWage = (p, club) =>
+    (Sea.restless(p, club) ? 1.15 : 1) *
+    (W.hasTrait(p, 'Troublemaker') ? 1.08 : 1) *
+    (W.hasTrait(p, 'Homebody') && Sea.atHome(p, club) ? 0.93 : 1);
+  // Once a season a career changes a player: ambition and temper cool, a journeyman stops somewhere, and some grow into
+  // a trait they did not start with
+  Sea.traitYear = function (p) {
+    const S = FM.S,
+      a = W.age(p),
+      h = p.hid;
+    if (!h || !p.traits) return;
+    const drop = (t, chance) => {
+      const i = p.traits.indexOf(t);
+      if (i >= 0 && Math.random() < chance) {
+        p.traits.splice(i, 1);
+        return t;
+      }
+      return null;
+    };
+    const gain = (t, ok, chance) =>
+      ok && p.traits.length < 3 && !p.traits.includes(t) && Math.random() < chance && p.traits.push(t) && t;
+    const here = p.career.spells.at(-1),
+      stayed = here && here.c === p.clubId ? S.year - here.from : 0;
+    const lost =
+      (a >= 30 && drop('Ambitious', 0.35)) ||
+      (a >= 27 && drop('Troublemaker', h.prof >= 12 ? 0.5 : 0.15)) ||
+      (stayed >= 4 && drop('Journeyman', 0.5));
+    const got =
+      !lost &&
+      (gain('Ambitious', a <= 24 && h.amb >= 15, 0.05) ||
+        gain('Homebody', a >= 24 && stayed >= 5 && h.loy >= 12 && h.amb <= 10 && !p.traits.includes('Homesick'), 0.06));
+    if ((lost || got) && W.ownPlayer(p))
+      FM.News.add({
+        type: 'club',
+        title: lost ? `${W.name(p)} has changed` : `${W.name(p)} is seen differently now`,
+        body: lost
+          ? `${lost} no longer describes ${W.short(p)}.`
+          : `${W.short(p)} is now ${got}. ${D.TRAITS[got].desc}`,
+        pid: p.id,
+        clubId: p.clubId,
+      });
+  };
   // Once a season: visibility follows form; a Late Bloomer may break out; a big step up is judged
   Sea.lateYear = function (p) {
+    Sea.traitYear(p);
     const S = FM.S,
       a = W.age(p),
       club = p.clubId && S.clubs[p.clubId];

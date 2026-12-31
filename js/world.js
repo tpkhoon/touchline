@@ -468,6 +468,15 @@
     add('Mentor', age >= 29 && h.lead >= 13 && h.prof >= 13, 0.5);
     add('Homesick', h.loy >= 13 && h.amb <= 8, 0.5);
     add('Needs Game Time', h.temp <= 7 && h.amb >= 13, 0.5);
+    return W.rollLateTraits(p, t);
+  };
+  // Ambitious, Homebody and Troublemaker came later still: rolled apart, so a save can be given them alone
+  W.rollLateTraits = function (p, t) {
+    const h = p.hid,
+      add = (name, ok, chance) => ok && !t.includes(name) && U.chance(chance) && t.push(name);
+    add('Ambitious', h.amb >= 15 && W.age(p) <= 28, 0.4);
+    add('Homebody', h.loy >= 12 && h.amb <= 10 && !t.includes('Homesick'), 0.3);
+    add('Troublemaker', h.temp <= 5 && h.prof <= 8, 0.6);
     return t;
   };
 
@@ -3616,6 +3625,7 @@
       wbPos: 2, // wing-backs are a position from the start (older saves convert theirs on load)
       wmPos: 1, // so are wide midfielders (LM/RM)
       traitsV2: 1,
+      traitsV3: 1,
       policyV1: 1,
       intro: { year: opts.startYear || D.SEASON_START, n: 0, derby: false, met: {} }, // the first season introduces the world as it goes
       compRules: 3, // and each league's real promotion, relegation and play-off rules
@@ -3984,7 +3994,7 @@
         n.data.status = 'void';
         n.reply = 'You left the club before answering.';
       }
-      if ((n.type === 'press' || n.type === 'meeting') && !n.resolved) {
+      if (['press', 'meeting', 'desk', 'medical'].includes(n.type) && !n.resolved) {
         n.resolved = '—';
         n.reply = 'You left the club before answering.';
       }

@@ -727,6 +727,89 @@
       { title: `${c.name} ${e.label || e.year}` },
     );
   };
+  // The football world your career has made: who ruled, who rose and fell, how the leagues changed
+  UI.acts.footballWorld = () => {
+    const c = club() || null,
+      nat = c ? c.nat : S().user.nat,
+      w = FM.History.world(nat),
+      name = (id) => (S().clubs[id] ? S().clubs[id].name : 'A club no longer in the game'),
+      nation = (id) => (S().nteams && S().nteams[id] ? S().nteams[id].name : 'A nation'),
+      row = (left, right, tap) =>
+        `<div class="row small${tap ? ' tap' : ''}" ${tap ? `data-act="clubView" data-id="${tap}"` : ''} style="min-height:44px;border-top:1px solid var(--line);gap:8px"><span class="grow">${left}</span><span class="dim" style="text-align:right">${right}</span></div>`,
+      card = (title, rows, none) =>
+        `<div class="card"><div class="h3">${title}</div>${rows.length ? rows.join('') : `<div class="small dim" style="margin-top:6px">${none}</div>`}</div>`,
+      land = (code) => (D.NATIONS[code] || {}).name || code,
+      moved = (x) => row(esc(name(x.id)), `${U.ordinal(x.from)} to ${U.ordinal(x.to)} in the pyramid`, x.id);
+    if (!w.seasons)
+      return UI.sheet('<div class="empty">Finish a season and its story starts here.</div>', {
+        title: 'Your football world',
+      });
+    UI.sheet(
+      `<div class="small muted" style="margin-bottom:8px">${U.plural(w.seasons, 'season')}, ${esc(w.from)} to ${esc(w.to)}: ${esc((D.NATIONS[nat] || {}).name || 'your country')} and the national teams.</div>${card(
+        'Dynasties',
+        w.dynasties
+          .slice(0, 8)
+          .map((x) =>
+            row(
+              `<b>${esc(name(x.id))}</b><div class="tiny dim">${esc(x.league)}</div>`,
+              x.run ? `${x.n} in a row, ${esc(x.run.from)} to ${esc(x.run.to)}` : U.plural(x.n, 'title'),
+              x.id,
+            ),
+          ),
+        'No club has taken hold of a league yet.',
+      )}${card('On the rise', w.risers.map(moved), 'No club has climbed far.')}${card('Fallen', w.fallers.map(moved), 'No club has dropped far.')}${card(
+        'Changes to the leagues',
+        w.changes.slice(0, 20).map((x) => row(esc(x.text), esc(x.label))),
+        'The leagues are as they were.',
+      )}${card(
+        'National teams',
+        w.nations.map((x) =>
+          row(
+            `<b>${esc(nation(x.id))}</b><div class="tiny dim">${esc(x.names.join(', '))}</div>`,
+            U.plural(x.n, 'title'),
+          ),
+        ),
+        'No tournament has been won yet.',
+      )}${card(
+        'National generations',
+        w.waves
+          .map((x) =>
+            row(
+              `<b>${esc(land(x.code))}</b><div class="tiny dim">A generation came through</div>`,
+              `${x.from} to ${x.peak}, at its best in ${esc(x.label)}`,
+            ),
+          )
+          .concat(
+            w.faded.map((x) =>
+              row(
+                `<b>${esc(land(x.code))}</b><div class="tiny dim">A generation has gone</div>`,
+                `${x.from} to ${x.to}`,
+              ),
+            ),
+          ),
+        'No nation has changed much. This is judged from two finished seasons on.',
+      )}<button class="btn sm pri block" data-act="shareWorld">Share as a card</button>`,
+      { title: 'Your football world' },
+    );
+  };
+  UI.acts.shareWorld = () => {
+    const c = club(),
+      w = FM.History.world(c ? c.nat : S().user.nat),
+      top = w.dynasties[0],
+      up = w.risers[0],
+      name = (id) => (S().clubs[id] ? S().clubs[id].name : 'A club');
+    UI.shareStory({
+      kicker: 'YOUR FOOTBALL WORLD',
+      title: top
+        ? `${name(top.id)}: ${top.run ? `${U.plural(top.n, 'title')} in a row` : U.plural(top.n, 'title')}`
+        : up
+          ? `${name(up.id)} climbed ${U.plural(up.by, 'place')}`
+          : `${U.plural(w.seasons, 'season')} of football`,
+      sub: `${w.from} to ${w.to}.${up && top ? ` ${name(up.id)} climbed ${U.plural(up.by, 'place')}.` : ''}`,
+      big: String(w.seasons),
+      clubId: c && c.id,
+    });
+  };
   UI.acts.clubHistory = (d) =>
     UI.sheet(UI.clubSeasonsCard(d.id, true) + UI.clubLegendsCard(d.id), {
       title: `${esc(S().clubs[d.id].name)} · history`,

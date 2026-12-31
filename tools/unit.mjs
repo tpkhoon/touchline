@@ -2569,7 +2569,369 @@ eq(U.theName('the Salt Road Derby'), 'the Salt Road Derby', 'a lower-case articl
   }
 }
 
+// ---- your club moves to a new ground
+{
+  const Se = FM.Season;
+  const keep = { S: FM.S, club: W.userClub, add: FM.News.add, isUser: W.isUser };
+  try {
+    const c = {
+      id: 'a',
+      name: 'A',
+      city: 'Town',
+      balance: 1e9,
+      boardConf: 70,
+      facilities: {},
+      stadium: { name: 'Old Road', cap: 20000, opened: 1900, hist: [[2030, 'Capacity', 20000]] },
+    };
+    FM.S = { year: 2031, records: { since: 2030 } };
+    W.userClub = () => c;
+    W.isUser = () => false;
+    FM.News.add = () => {};
+    eq([Se.moveCost(c), Se.moveWhy(c)], [42e6, ''], 'the price goes by the new seats');
+    c.boardConf = 40;
+    ok(/confidence/.test(Se.moveWhy(c)), 'the board must trust you');
+    c.boardConf = 70;
+    eq(Se.startMove('Nonsense'), false, 'only the names on offer');
+    eq([Se.startMove('Park'), c.balance, c.building.k], [true, 958e6, 'move'], 'paid up front');
+    ok(/under way/.test(Se.moveWhy(c)), 'one job at a time');
+    c.building.weeks = 1;
+    Se.facilities();
+    eq(
+      [c.stadium.name, c.stadium.was, c.stadium.cap, c.building],
+      ['Town Park', 'Old Road', 28000, undefined],
+      'the new ground opens',
+    );
+    ok(/already moved/.test(Se.moveWhy(c)), 'and it cannot be done twice');
+  } finally {
+    FM.S = keep.S;
+    Object.assign(W, { userClub: keep.club, isUser: keep.isUser });
+    FM.News.add = keep.add;
+  }
+}
+
+// ---- the football world your career has made
+{
+  const H = FM.History;
+  const keep = FM.S;
+  try {
+    const table = (...ids) => ids.map((id) => ({ id }));
+    const season = (year, champion, order, lower, extra) => ({
+      year,
+      label: String(year),
+      user: null,
+      comps: {
+        a: { name: 'Top', nat: 'X', champion, table: table(...order) },
+        b: { name: 'Second', nat: 'X', champion: lower[0], table: table(...lower) },
+        ...extra,
+      },
+    });
+    const ids = ['c1', 'c2', 'c3', 'c4', 'c5'];
+    FM.S = {
+      comps: { a: { tier: 1 }, b: { tier: 2 } },
+      archive: [
+        { year: 2028, label: 'long before', comps: {} },
+        { year: 2029, label: 'before', comps: {}, user: null, seeded: true },
+        season(2030, 'c1', ids, ['d1', 'd2', 'd3', 'd4', 'd5', 'd6']),
+        season(2031, 'c1', ids, ['d1', 'd2', 'd3', 'd4', 'd5', 'd6']),
+        {
+          ...season(2032, 'c1', ['c1', 'd6', 'c2', 'c3', 'c4'], ['d1', 'd2', 'd3', 'd4', 'd5', 'c5', 'd7'], {
+            n: { name: 'New League', nat: 'X', champion: 'e1', table: table('e1') },
+          }),
+          intl: [{ winner: 'n1', name: 'World Cup' }],
+        },
+      ],
+    };
+    const w = H.world('X');
+    eq([w.seasons, w.from, w.to], [3, '2030', '2032'], 'only the seasons played');
+    eq(
+      w.dynasties.map((x) => [x.id, x.n]),
+      [
+        ['c1', 3],
+        ['d1', 3],
+      ],
+      'three in a row is a dynasty',
+    );
+    eq([w.risers[0].id, w.risers[0].from, w.risers[0].to], ['d6', 11, 2], 'up the pyramid');
+    eq(w.fallers[0].id, 'c5', 'and down it');
+    eq(
+      w.changes.map((x) => x.text),
+      ['Second went from 6 to 7 clubs', 'New League began'],
+      'the leagues changed',
+    );
+    eq([w.nations[0].id, w.nations[0].n], ['n1', 1], 'and who won abroad');
+    const played = FM.S.archive.filter((e) => e.year >= 2030);
+    [
+      { P: 70, Q: 75, R: 60 },
+      { P: 78, Q: 74, R: 61 },
+      { P: 72, Q: 68, R: 62 },
+    ].forEach((v, i) => (played[i].strength = v));
+    FM.S.comps.k = { type: 'continental' };
+    played[2].cups = { k: { name: 'Super League' } };
+    const g = H.world('X');
+    eq(g.waves, [{ code: 'P', from: 70, peak: 78, label: '2031' }], 'a generation peaks');
+    eq(g.faded, [{ code: 'Q', from: 75, to: 68 }], 'and another goes');
+    ok(
+      g.changes.some((x) => x.text === 'Super League was played for the first time'),
+      'a new continental competition',
+    );
+    FM.S.archive = [];
+    eq(H.world('X').seasons, 0, 'nothing before a season is finished');
+  } finally {
+    FM.S = keep;
+  }
+}
+
+// ---- traits read age and club
+{
+  const Se = FM.Season;
+  const keep = { S: FM.S, rand: ctx.Math.random, own: W.ownPlayer, age: W.age, level: W.levelFor };
+  try {
+    W.age = (p) => p.age;
+    W.levelFor = () => 60;
+    W.ownPlayer = () => false;
+    FM.S = { year: 2040 };
+    const club = { id: 'c', nat: 'X', rep: 50 };
+    const man = (age, ...traits) => ({
+      age,
+      traits,
+      ca: 70,
+      nat: 'X',
+      clubId: 'c',
+      hid: { amb: 16, loy: 14, prof: 10 },
+      career: { spells: [{ c: 'c', from: 2030 }] },
+    });
+    eq(
+      [Se.restless(man(19, 'Ambitious'), club), Se.restless(man(34, 'Ambitious'), club)],
+      [10, 0],
+      'youth is restless',
+    );
+    ok(Se.benchK(man(19, 'Ambitious')) > 1 && Se.benchK(man(34, 'Loyal')) < 1, 'and takes the bench worse');
+    ok(
+      Se.traitWage(man(19, 'Ambitious'), club) > 1 && Se.traitWage(man(30, 'Homebody'), club) < 1,
+      'demands differ by trait',
+    );
+    ctx.Math.random = () => 0;
+    const old = man(31, 'Ambitious');
+    Se.traitYear(old);
+    eq(old.traits, [], 'ambition mellows');
+    const settled = man(29, 'Journeyman');
+    Se.traitYear(settled);
+    eq(settled.traits, [], 'a journeyman settles');
+    const young = man(20);
+    Se.traitYear(young);
+    eq(young.traits, ['Ambitious'], 'and a young man can grow hungry');
+  } finally {
+    ctx.Math.random = keep.rand;
+    FM.S = keep.S;
+    Object.assign(W, { ownPlayer: keep.own, age: keep.age, levelFor: keep.level });
+  }
+}
+
+// ---- a choice is followed across the seasons
+{
+  const Pe = FM.People;
+  const keep = { S: FM.S, add: FM.News.add, age: FM.W.age };
+  try {
+    const news = [];
+    FM.News.add = (n) => news.push(n.title);
+    FM.S = {
+      year: 2030,
+      user: { clubId: 'me' },
+      comps: { l: { table: { me: { p: 38 } } } },
+      clubs: { me: { name: 'Me', comp: 'l' }, you: { name: 'Town' } },
+    };
+    const p = {
+      id: 1,
+      fn: 'Al',
+      ln: 'Bo',
+      clubId: 'me',
+      wantsOut: true,
+      morale: 50,
+      value: 1e6,
+      career: { apps: 10 },
+      season: { apps: 25 },
+      hid: { amb: 15 },
+      traits: [],
+    };
+    Pe.requestAnswer({}, 'play', p);
+    eq([p.wantsOut, p.morale, p.chain.length], [false, 58, 1], 'football is promised');
+    FM.S.year = 2031;
+    Pe.threadYear(p);
+    ok(/glad of it/.test(p.chain[1].text) && p.morale === 66, 'kept, and judged after a season');
+    Pe.threadYear(p);
+    eq(p.chain.length, 2, 'only once');
+    FM.S.year = 2033;
+    p.clubId = 'you';
+    p.value = 18e6;
+    Pe.threadYear(p);
+    ok(/at Town, worth/.test(p.chain[2].text) && !p.thread, 'and the payoff years later');
+    eq(news.length, 2, 'both are told');
+    p.clubId = 'me';
+    Pe.threadStart(p, 'loan');
+    p.season.apps = 3;
+    FM.S.year = 2034;
+    Pe.threadYear(p);
+    ok(/little/.test(p.chain.at(-1).text), 'a wasted loan');
+  } finally {
+    FM.S = keep.S;
+    FM.News.add = keep.add;
+    FM.W.age = keep.age;
+  }
+}
+
+// ---- sales and title races feed a rivalry, and the club can say why
+{
+  const R = FM.Records;
+  const keep = {
+    S: FM.S,
+    add: FM.News.add,
+    squad: FM.W.squad,
+    name: FM.W.name,
+    leagues: FM.W.leagues,
+    sort: FM.W.sortedTable,
+  };
+  try {
+    FM.News.add = () => {};
+    const mk = (name, nat) => ({ name, nat, sim: 'full' });
+    FM.S = {
+      year: 2030,
+      user: { clubId: 'a' },
+      clubs: { a: mk('Ayton', 'X'), b: mk('Beeby', 'X'), c: mk('Ceeley', 'Y') },
+    };
+    FM.S.records = { since: 2030, clubs: {}, h2h: {}, heat: {}, world: {} };
+    FM.W.name = (p) => p.n;
+    FM.W.squad = () => [
+      { id: 1, ca: 60 },
+      { id: 2, ca: 55 },
+    ];
+    const star = { id: 9, n: 'Star', ca: 70, cult: 12 };
+    R.onStarSale(star, 'a', 'c');
+    eq(R.heat('a', 'c'), 0, 'a sale abroad makes no rivalry');
+    R.onStarSale(star, 'a', 'b');
+    eq(R.heat('a', 'b'), R.SALE.heat + R.SALE.favourite, 'selling a favourite to a neighbour does');
+    FM.W.leagues = () => [{ name: 'Top', table: {} }];
+    FM.W.sortedTable = () => [
+      { id: 'a', p: 30, pts: 70 },
+      { id: 'b', p: 30, pts: 68 },
+    ];
+    R.titleHeat([['a', 'c', 1, 'Top', 't']], { t: { champion: 'c' } });
+    eq(R.heat('a', 'c'), 0, 'a title taken in a play-off is no race between the two on top');
+    R.titleHeat(R.titleRaces());
+    const [r] = R.rivalries('a');
+    eq([r.id, r.level], ['b', 'Rivals'], 'a close title on top of it makes them rivals');
+    ok(r.why[0][1] === 'Ayton beat Beeby to the Top by 2 points', 'and the reason is kept');
+    FM.W.sortedTable = () => [
+      { id: 'a', p: 30, pts: 80 },
+      { id: 'b', p: 30, pts: 68 },
+    ];
+    eq(R.titleRaces(), [], 'a title won by a distance does not');
+  } finally {
+    FM.S = keep.S;
+    FM.News.add = keep.add;
+    Object.assign(FM.W, { squad: keep.squad, name: keep.name, leagues: keep.leagues, sortedTable: keep.sort });
+  }
+}
+
+// ---- the shortlist: filters, tags, notes and who you looked at last
+{
+  const Sc = FM.Scouting;
+  const keep = { S: FM.S, view: Sc.view, level: Sc.level, club: FM.W.userClub, age: FM.W.age, own: FM.W.ownPlayer };
+  try {
+    FM.S = { year: 2030, user: {}, players: { a: { id: 'a' }, b: { id: 'b' }, mine: { id: 'mine', mine: true } } };
+    Sc.level = () => 60;
+    Sc.view = (p) => ({ ca: p.known, pa: p.pot, fee: p.fee });
+    FM.W.userClub = () => ({ budget: 100, nat: 'X' });
+    FM.W.age = (p) => p.age;
+    FM.W.ownPlayer = (p) => !!p.mine;
+    const p = { clubId: 'c', contract: 2030, age: 19, known: [58, 62], pot: [66, 70], fee: 90 };
+    eq(
+      ['ready', 'prospect', 'expiring', 'affordable'].map((k) => Sc.passes(p, k)),
+      [true, true, true, true],
+      'a young, ready, affordable man in his last year passes them all',
+    );
+    eq(
+      ['ready', 'prospect', 'expiring', 'affordable'].map((k) =>
+        Sc.passes({ clubId: 'c', contract: 2033, age: 30, known: null, pot: null, fee: 500 }, k),
+      ),
+      [false, false, false, false],
+      'and an unscouted, dear one none',
+    );
+    Sc.setTag('a', 'Watch');
+    Sc.setNote('a', 'good feet');
+    eq(Sc.tag('a'), { t: 'Watch', n: 'good feet' }, 'a tag and a note are kept');
+    Sc.setTag('a', 'Watch');
+    Sc.setNote('a', '');
+    ok(!('a' in FM.S.user.tags), 'and clearing both forgets him');
+    ['a', 'b', 'mine', 'a'].forEach((id) => Sc.sawPlayer(id));
+    eq(FM.S.user.viewed, ['a', 'b'], 'the last looked at comes first, once each, your own left out');
+  } finally {
+    FM.S = keep.S;
+    Sc.view = keep.view;
+    Sc.level = keep.level;
+    Object.assign(FM.W, { userClub: keep.club, age: keep.age, ownPlayer: keep.own });
+  }
+}
+
 // ---- a long passing move takes the right article
+// ---- an older save is given the later traits once
+{
+  const keep = { S: FM.S, rand: ctx.Math.random };
+  try {
+    FM.S = { year: 2030 };
+    ctx.Math.random = () => 0;
+    const man = (traits, hid) => ({ born: 2010, traits, hid });
+    eq(
+      W.rollLateTraits(man([], { amb: 16, loy: 5, temp: 3, prof: 6 }), []),
+      ['Ambitious', 'Troublemaker'],
+      'hunger and temper',
+    );
+    eq(W.rollLateTraits(man([], { amb: 8, loy: 14, temp: 12, prof: 12 }), []), ['Homebody'], 'a man of his own town');
+    eq(
+      W.rollLateTraits(man([], { amb: 8, loy: 14, temp: 12, prof: 12 }), ['Homesick']),
+      ['Homesick'],
+      'but not one already homesick',
+    );
+  } finally {
+    FM.S = keep.S;
+    ctx.Math.random = keep.rand;
+  }
+}
+
+// ---- what is going on with a target
+{
+  const Sc = FM.Scouting;
+  const keep = { S: FM.S, weeks: FM.Injury.weeksLeft };
+  try {
+    FM.S = { year: 2030 };
+    FM.Injury.weeksLeft = () => 1;
+    eq(
+      Sc.updates({ clubId: 'c', contract: 2030, inj: {}, form: [8, 8, 7, 8], listed: true }),
+      ['Injured: 1 week out', 'In form: 7.75 over 4 games', 'Transfer listed', 'Contract ends this season'],
+      'all that is going on',
+    );
+    eq(Sc.updates({ clubId: 'c', contract: 2033, form: [5, 5] }), [], 'two games are no form, and nothing else is new');
+  } finally {
+    FM.S = keep.S;
+    FM.Injury.weeksLeft = keep.weeks;
+  }
+}
+
+// ---- every button in the screens has something behind it
+{
+  const src = fs
+    .readdirSync(path.join(ROOT, 'js'))
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'))
+    .join('');
+  const all = (re) => new Set([...src.matchAll(re)].map((m) => m[1]));
+  const done = all(/\bacts\.([A-Za-z]\w*)\s*=[^=]/g);
+  eq(
+    [...all(/data-act="([A-Za-z]\w*)"/g)].filter((a) => !done.has(a)),
+    [],
+    'no data-act without an action',
+  );
+}
+
 eq(
   [9, 11, 12, 18].map((k) => FM.Match.passMove(k)),
   ['a 9-pass move', 'an 11-pass move', 'a 12-pass move', 'an 18-pass move'],
@@ -2920,6 +3282,68 @@ eq(
     FM.W.age = was.age;
     FM.Finance.budgetFor = was.budgetFor;
     ctx.Math.random = was.random;
+  }
+}
+
+// ---- a decision left behind by a sacking or a move is closed, never acted on
+{
+  const was = { S: FM.S };
+  try {
+    const item = () => ({
+      kind: 'loan',
+      clubId: 'old',
+      pid: 'p',
+      def: 0,
+      choices: [{ k: 'recall', label: 'Recall him' }],
+    });
+    for (const [clubId, what] of [
+      [null, 'out of work'],
+      ['new', 'at another club'],
+    ]) {
+      FM.S = { user: { clubId }, clubs: { new: { id: 'new' } }, players: {} };
+      const n = item();
+      FM.Market.resolve(n, 0);
+      eq([n.resolved, n.reply], ['—', 'You left the club before answering.'], `closed when ${what}`);
+    }
+  } finally {
+    FM.S = was.S;
+  }
+}
+
+// ---- a keeper is offered on loan only where he would be first choice (a backup keeper never plays)
+{
+  const was = {
+    S: FM.S,
+    W: {
+      userClub: FM.W.userClub,
+      isUserSide: FM.W.isUserSide,
+      levelFor: FM.W.levelFor,
+      age: FM.W.age,
+      squad: FM.W.squad,
+    },
+    reg: FM.Transfers.canRegister,
+  };
+  try {
+    const host = (id) => ({ id, sim: 'light', rep: 40, nat: 'ENG' });
+    const squads = { taken: [{ pos: 'GK', ca: 60 }], free: [{ pos: 'GK', ca: 40 }] };
+    FM.S = { clubs: { taken: host('taken'), free: host('free') }, players: { k: { pos: 'GK', ca: 50, nat: 'ENG' } } };
+    Object.assign(FM.W, {
+      userClub: () => ({ rep: 60 }),
+      isUserSide: () => false,
+      levelFor: () => 50,
+      age: () => 18,
+      squad: (id) => squads[id],
+    });
+    FM.Transfers.canRegister = () => true;
+    eq(
+      FM.Transfers.loanOutOffers('k').map((o) => o.club),
+      ['free'],
+      'not where a better keeper is',
+    );
+  } finally {
+    FM.S = was.S;
+    Object.assign(FM.W, was.W);
+    FM.Transfers.canRegister = was.reg;
   }
 }
 

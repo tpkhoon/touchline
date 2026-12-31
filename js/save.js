@@ -224,13 +224,20 @@
     }
     // the traits added later (Engine, Clutch, Mentor ...): older players are given the ones they qualify for, up to three
     if (!s.traitsV2 && s.players && FM.W && FM.W.rollNewTraits) {
-      s.traitsV2 = 1;
+      s.traitsV2 = s.traitsV3 = 1;
       for (const p of Object.values(s.players))
         if (p.hid && p.traits && p.traits.length < 3)
           p.traits = p.traits
             .concat(FM.W.rollNewTraits(p, p.traits.slice()))
             .filter((t, i, a) => a.indexOf(t) === i)
             .slice(0, 3);
+    }
+    // Ambitious, Homebody and Troublemaker: once, for players with room for one
+    if (!s.traitsV3 && s.players && FM.W && FM.W.rollLateTraits) {
+      s.traitsV3 = 1;
+      for (const p of Object.values(s.players))
+        if (p.hid && p.traits && !p.retired && p.traits.length < 3)
+          p.traits = FM.W.rollLateTraits(p, p.traits.slice()).slice(0, 3);
     }
     // the regional club cups have shorter names now ("Gulf Club Cup" is the Gulf Cup)
     if (s.comps)
@@ -397,6 +404,8 @@
         for (const k in T.sp) if (T.sp[k] && !(has(T.sp[k]) && s.players[T.sp[k]].clubId === u.clubId)) T.sp[k] = null;
     }
     if (u && Array.isArray(u.shortlist)) u.shortlist = u.shortlist.filter(has);
+    if (u && Array.isArray(u.viewed)) u.viewed = u.viewed.filter(has);
+    if (u && u.tags) for (const id in u.tags) if (!has(id)) delete u.tags[id];
     if (Array.isArray(s.news) && s.news.length > 2 * FM.News.CAP) FM.News.trim(s);
     for (const id in s.clubs || {}) delete s.clubs[id].tradition; // (clubs no longer have a tradition)
     return s;

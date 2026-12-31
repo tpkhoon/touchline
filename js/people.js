@@ -63,6 +63,129 @@
   Pe.nearMiss = (p, short, games = 0) =>
     !W.hasTrait(p, 'Mercenary') &&
     short <= Math.max(W.hasTrait(p, 'Loyal') || W.hasTrait(p, 'Model Professional') ? 2 : 1, Math.round(games * 0.05));
+  // ---------- What came of it ----------
+  // Three choices are followed across the seasons: a transfer request you answered, a young player you sent out on loan and
+  // a contract you gave. Each is looked at after a season (did he get the football, did the club keep its word) and again
+  // three years on. p.thread holds what is still to be judged, p.chain what has been said, shown on his profile.
+  Pe.THREAD = { payoff: 3, share: 0.4, loanApps: 15, lines: 10 };
+  const note = (p, text, news) => {
+    (p.chain = p.chain || []).push({ y: S().year, text });
+    p.chain = p.chain.slice(-Pe.THREAD.lines);
+    if (news)
+      FM.News.add({ type: 'dressing', title: `${W.name(p)}: ${news}`, body: text, pid: p.id, clubId: S().user.clubId });
+  };
+  const STARTS = {
+    play: 'He asked to leave; you promised him football.',
+    deal: 'He asked to leave; you offered him a new contract.',
+    sell: 'He asked to leave; you agreed to sell.',
+    lend: 'He asked to leave; you offered him on loan.',
+    wait: 'He asked to leave; you told him to wait.',
+    loan: 'You sent him out on loan.',
+    contract: 'You gave him a new contract.',
+  };
+  Pe.threadStart = function (p, choice) {
+    const kind = choice === 'loan' || choice === 'contract' ? choice : 'request';
+    p.thread = (p.thread || []).filter((t) => t.kind !== kind);
+    p.thread.push({
+      kind,
+      choice,
+      y: S().year,
+      club: S().user.clubId,
+      value: p.value,
+      apps: p.career.apps,
+      stage: 0,
+    });
+    note(p, STARTS[choice]);
+  };
+  // A wantaway comes to your desk once a season
+  Pe.requestDesk = function () {
+    const s = S(),
+      c = W.userClub();
+    if (!c || s.news.some((n) => n.type === 'desk' && n.kind === 'request' && !n.resolved)) return;
+    const p = W.squad(c.id).find((q) => q.wantsOut && !q.loan && !q.listed && q.askedOut !== s.year);
+    if (!p) return;
+    p.askedOut = s.year;
+    FM.Market.desk({
+      kind: 'request',
+      title: `${W.name(p)} wants to talk about leaving`,
+      body: `${W.name(p)} (${W.age(p)}, ${W.posLabel(p)}) has asked to move on. Whatever you say now, he will remember it: it is looked at again at the end of the season and three years from now.`,
+      pid: p.id,
+      def: 4,
+      choices: [
+        { k: 'play', label: 'Promise him football' },
+        { k: 'deal', label: 'Offer a new contract' },
+        { k: 'sell', label: 'Agree to sell him' },
+        { k: 'lend', label: 'Offer him on loan' },
+        { k: 'wait', label: 'Tell him to wait' },
+      ],
+    });
+  };
+  Pe.requestAnswer = function (n, k, p) {
+    if (!p || p.clubId !== S().user.clubId) return { msg: 'He is no longer at the club.' };
+    Pe.threadStart(p, k);
+    if (k === 'play') {
+      p.wantsOut = false;
+      p.morale = Math.min(100, p.morale + 8);
+      return { msg: `${W.short(p)} will stay, and expects to play.` };
+    }
+    if (k === 'deal') return { msg: `${W.short(p)} will listen to an offer.`, offer: p.id };
+    if (k === 'sell' || k === 'lend') {
+      p[k === 'sell' ? 'listed' : 'loanListed'] = true;
+      p.morale = Math.min(100, p.morale + 4);
+      return { msg: `${W.short(p)} is on the ${k === 'sell' ? 'transfer' : 'loan'} list.` };
+    }
+    p.morale = Math.max(0, p.morale - 8);
+    return { msg: `${W.short(p)} is not happy to be told to wait.` };
+  };
+  // At the season's end, before the season's figures are cleared
+  Pe.threadYear = function (p) {
+    if (!p.thread || !p.thread.length) return;
+    const s = S();
+    p.thread = p.thread.filter((t) => {
+      const years = s.year - t.y,
+        mine = t.club === s.user.clubId,
+        here = p.clubId === t.club,
+        club = p.clubId && s.clubs[p.clubId],
+        name = club ? club.name : null;
+      if (years >= Pe.THREAD.payoff) {
+        const games = p.career.apps - t.apps;
+        note(
+          p,
+          here
+            ? `${U.plural(years, 'year')} on he is still here, with ${U.plural(games, 'game')} since.`
+            : name
+              ? `${U.plural(years, 'year')} on he is at ${name}, worth ${U.money(p.value)} (${U.money(t.value)} then).`
+              : `${U.plural(years, 'year')} on he is without a club.`,
+          mine && 'what came of it',
+        );
+        return false;
+      }
+      if (t.stage || years < 1) return true;
+      t.stage = 1;
+      const tb = s.comps[(s.clubs[t.club] || {}).comp],
+        played = (tb && tb.table && tb.table[t.club] && tb.table[t.club].p) || FM.Season.gamesPlayed(t.club) || 30,
+        apps = p.season.apps;
+      let text,
+        mood = 0;
+      if (t.kind === 'loan')
+        [text, mood] =
+          apps >= Pe.THREAD.loanApps
+            ? [`The loan did him good: ${U.plural(apps, 'game')} in the season.`, 6]
+            : [`The loan gave him little: ${U.plural(apps, 'game')} in the season.`, -6];
+      else if (!here) text = name ? `He left for ${name}.` : 'He left the club.';
+      else if (t.choice === 'sell' || t.choice === 'lend') [text, mood] = ['No move came, and he is still here.', -8];
+      else if (apps >= played * Pe.THREAD.share)
+        [text, mood] = [`He stayed and played: ${U.plural(apps, 'game')}. He is glad of it.`, 8];
+      else {
+        [text, mood] = [`He stayed, but played only ${U.plural(apps, 'game')}. He feels let down.`, -10];
+        if (p.hid.amb >= 12 && !W.hasTrait(p, 'Loyal')) p.wantsOut = true;
+      }
+      if (here) p.morale = U.clamp(p.morale + mood, 0, 100);
+      note(p, text, mine && 'a season on');
+      return true;
+    });
+    if (!p.thread.length) delete p.thread;
+  };
   // ---------- Friendships ----------
   // Who is close to whom in the dressing room, worked out from what is there (nothing is stored): a mentor and his youngster,
   // countrymen, and players of an age. At most three, the closest first.
@@ -773,7 +896,7 @@
       if (exp - share > 0.15)
         add(
           'time',
-          -Math.round(Math.min(25, (exp - share) * 50) * (W.hasTrait(p, 'Needs Game Time') ? 1.6 : 1)),
+          -Math.round(Math.min(25, (exp - share) * 50) * FM.Season.benchK(p)),
           `Not getting the games he expects: ${p.season.apps} of ${games}`,
         );
       else if (share - exp >= 0.1)
@@ -796,6 +919,10 @@
     if (p.wage < W.wageFor(p) * 0.8) add('pay', -6, 'Underpaid for his level');
     if (p.wantsOut) add('away', -10, 'He wants to leave');
     if (W.hasTrait(p, 'Homesick') && club.nat !== p.nat && club.nat !== p.nat2) add('home', -6, 'Far from home');
+    const restless = FM.Season.restless(p, club);
+    if (restless) add('ambition', -Math.min(8, restless), 'Wants to test himself at a bigger club');
+    if (W.hasTrait(p, 'Homebody'))
+      FM.Season.atHome(p, club) ? add('home', 3, 'Happy close to home') : add('home', -4, 'Would rather be at home');
     if (p.inj && (p.inj.out || 0) >= 6) add('injury', -5, 'A long injury');
     // a name bigger than his club: he looks up the ladder
     const big = W.rep(p) - club.rep;

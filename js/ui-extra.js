@@ -109,7 +109,7 @@
       ${v.moneyball ? `<div class="warnline" style="margin-top:8px;color:var(--acc2);background:color-mix(in srgb,var(--acc2) 12%,transparent)">${esc(v.moneyball)}</div>` : ''}
       ${UI.pricesBlock(p, v, isFree)}
       ${loanT && loanT.available ? `<div class="row small" style="margin-top:4px"><span class="grow muted">Loan possible</span><b>~${Math.round(Math.min(1, loanT.share) * 100)}% of wages</b></div>` : ''}
-      <div class="row btnrow" style="gap:6px;margin-top:12px;flex-wrap:wrap"><button class="btn sm grow" data-act="scoutPlayer" data-id="${p.id}">Scout</button><button class="btn sm grow" data-act="shortlist" data-id="${p.id}">${s.user.shortlist.includes(p.id) ? '★ Listed' : '☆ Shortlist'}</button><button class="btn sm grow" data-act="compare" data-id="${p.id}" style="flex:1 1 auto;padding:11px 10px;white-space:nowrap">Compare</button>${UI.trialButton(p)}${p.loan ? '' : holdLine(p) ? `<button class="btn sm grow" disabled style="opacity:.6">Make offer</button>` : `<button class="btn sm pri grow" data-act="offer" data-id="${p.id}">${isFree ? 'Offer contract' : 'Make offer'}</button>`}</div>${holdLine(p) ? `<div class="warnline" style="margin-top:8px">${esc(holdLine(p))}</div>` : ''}</div>`;
+      <div class="row btnrow" style="gap:6px;margin-top:12px;flex-wrap:wrap"><button class="btn sm grow" data-act="scoutPlayer" data-id="${p.id}">Scout</button><button class="btn sm grow" data-act="shortlist" data-id="${p.id}">${s.user.shortlist.includes(p.id) ? '★ Listed' : '☆ Shortlist'}</button><button class="btn sm grow" data-act="compare" data-id="${p.id}" style="flex:1 1 auto;padding:11px 10px;white-space:nowrap">Compare</button>${UI.trialButton(p)}${p.loan ? '' : holdLine(p) ? `<button class="btn sm grow" disabled style="opacity:.6">Make offer</button>` : `<button class="btn sm pri grow" data-act="offer" data-id="${p.id}">${isFree ? 'Offer contract' : 'Make offer'}</button>`}</div>${s.user.shortlist.includes(p.id) ? tagBlock(p) : ''}${holdLine(p) ? `<div class="warnline" style="margin-top:8px">${esc(holdLine(p))}</div>` : ''}</div>`;
   };
 
   // what is helping and holding back a young player of yours
@@ -1730,12 +1730,68 @@
     UI._fq[d.k] = d.v;
     UI.render();
   };
+  UI._sl = { smart: 'all', tag: 'any' };
   function shortlistView() {
-    const sl = sfSort(S().user.shortlist.filter(P).slice(), (id) => P(id));
-    return sl.length
-      ? `${sfSortRow()}<div class="card flat list" style="padding:4px 12px">${sl.map((id) => reportRow(P(id), FM.Scouting.view(P(id)))).join('')}</div>`
-      : '<div class="empty">Your shortlist is empty. Tap ☆ on a player card.</div>';
+    const Sc = FM.Scouting,
+      all = S().user.shortlist.filter(P);
+    const used = Sc.TAGS.filter((t) => all.some((id) => Sc.tag(id).t === t));
+    // (a filter left on a tag no longer in use, or one that needs a club when there is none, falls back to everything)
+    if (!used.includes(UI._sl.tag)) UI._sl.tag = 'any';
+    const smart = Object.entries(Sc.SHORT).filter(([k]) => club() || k === 'expiring');
+    if (!smart.some(([k]) => k === UI._sl.smart)) UI._sl.smart = 'all';
+    const sl = sfSort(
+      all.filter(
+        (id) =>
+          (UI._sl.smart === 'all' || Sc.passes(P(id), UI._sl.smart)) &&
+          (UI._sl.tag === 'any' || Sc.tag(id).t === UI._sl.tag),
+      ),
+      (id) => P(id),
+    );
+    const chip = (k, v, l) =>
+      `<button class="chip ${UI._sl[k] === v ? 'on' : ''}" style="min-height:44px" data-act="sfSmart" data-k="${k}" data-v="${v}">${l}</button>`;
+    const extra = (id) => {
+      const { t, n } = Sc.tag(id);
+      // (its own line, wrapping: on the row's line a phone cuts it off)
+      return t || n
+        ? `<div class="tiny" style="white-space:normal;margin-top:2px">${t ? `<b>${esc(t)}</b>` : ''}${t && n ? ' · ' : ''}${esc(n || '')}</div>`
+        : '';
+    };
+    const list = sl.length
+      ? `<div class="card flat list" style="padding:4px 12px">${sl.map((id) => reportRow(P(id), Sc.view(P(id)), extra(id))).join('')}</div>`
+      : `<div class="empty">${all.length ? 'Nobody on your shortlist fits this filter.' : 'Your shortlist is empty. Tap ☆ on a player card.'}</div>`;
+    const news = all.map((id) => [P(id), Sc.updates(P(id))]).filter(([, u]) => u.length);
+    const digest = news.length
+      ? `<div class="card"><div class="h3">Your targets now</div>${news
+          .slice(0, 8)
+          .map(
+            ([p, u]) =>
+              `<div class="row tap" style="padding:8px 0;min-height:44px;border-top:1px solid var(--line)" data-act="player" data-id="${p.id}"><div class="grow" style="min-width:0"><div class="small b">${esc(W.name(p))}</div><div class="tiny dim">${u.map(esc).join(' · ')}</div></div></div>`,
+          )
+          .join('')}${news.length > 8 ? `<div class="tiny dim">And ${news.length - 8} more below.</div>` : ''}</div>`
+      : '';
+    const seen = (S().user.viewed || []).filter((id) => P(id) && !all.includes(id) && !W.ownPlayer(P(id)));
+    return `${digest}${all.length ? `<div class="chips noswipe">${chip('smart', 'all', 'All')}${smart.map(([k, f]) => chip('smart', k, f[0])).join('')}</div>` : ''}${used.length ? `<div class="chips noswipe">${chip('tag', 'any', 'Any tag')}${used.map((t) => chip('tag', t, t)).join('')}</div>` : ''}${sl.length ? sfSortRow() : ''}${list}${seen.length ? `<div class="h3" style="margin:12px 2px 6px">Recently viewed</div><div class="card flat list" style="padding:4px 12px">${seen.map((id) => reportRow(P(id), Sc.view(P(id)))).join('')}</div>` : ''}`;
   }
+  UI.acts.sfSmart = (d) => {
+    UI._sl[d.k] = d.v;
+    UI.render();
+  };
+  UI.acts.sfTag = (d) => {
+    FM.Scouting.setTag(d.id, d.v);
+    UI.refreshSheet(UI.playerHTML(P(d.id)));
+    UI.save();
+  };
+  let noteT;
+  UI.acts.sfNote = (d, el) => {
+    FM.Scouting.setNote(d.id, el.value);
+    clearTimeout(noteT); // (saved once he stops typing: the save is the whole world)
+    noteT = setTimeout(() => UI.save(), 800);
+  };
+  // Your own tag and note on a shortlisted player
+  const tagBlock = (p) => {
+    const { t, n } = FM.Scouting.tag(p.id);
+    return `<div class="chips" style="flex-wrap:wrap;margin-top:8px">${FM.Scouting.TAGS.map((x) => `<button class="chip ${t === x ? 'on' : ''}" style="min-height:44px" data-act="sfTag" data-id="${p.id}" data-v="${x}">${x}</button>`).join('')}</div><input type="text" maxlength="80" placeholder="Your note on him" aria-label="Your note on him" value="${esc(n || '')}" data-input="sfNote" data-id="${p.id}" style="width:100%;min-height:44px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card)">`;
+  };
   UI._mk = 'all';
   // The Transfer Centre's own filters: who (name or club), the position, the league or country of either club, the size of the fee
   UI._tf = { text: '', pos: [], nat: 'any', fee: 'any', dir: 'any', limit: 60 };

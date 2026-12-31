@@ -64,6 +64,55 @@
     return k >= 100 ? null : k;
   };
   // Average ability of the user's current XI (cached per matchday — used on every report render)
+  // ---------- The shortlist: smart filters, your own tags and notes, and who you looked at last ----------
+  Sc.TAGS = ['Priority', 'Backup', 'Watch', 'Too dear'];
+  Sc.VIEWED = 10;
+  // (each reads only what you know of him: an unscouted player is not "ready now")
+  Sc.SHORT = {
+    ready: ['Ready now', (p, v, c) => !!v.ca && (v.ca[0] + v.ca[1]) / 2 >= Sc.level() - 2],
+    prospect: ['Prospect', (p, v) => W.age(p) <= 21 && !!v.pa && (v.pa[0] + v.pa[1]) / 2 >= Sc.level() + 6],
+    expiring: ['Expiring or free', (p) => !p.clubId || p.contract <= FM.S.year],
+    affordable: ['Affordable', (p, v, c) => !p.clubId || (v.fee != null && v.fee <= c.budget)],
+    homegrown: ['Homegrown', (p, v, c) => !!FM.Reg.homegrown(p, c.nat)],
+  };
+  Sc.passes = (p, key) => {
+    const f = Sc.SHORT[key],
+      c = W.userClub();
+    // (out of work there is no squad or budget to set him against)
+    if (!f || (!c && key !== 'expiring')) return true;
+    return f[1](p, Sc.view(p), c);
+  };
+  const tags = () => (FM.S.user.tags = FM.S.user.tags || {});
+  Sc.tag = (pid) => (FM.S.user.tags && FM.S.user.tags[pid]) || {};
+  const keepTag = (pid, v) => {
+    if (v.t || v.n) tags()[pid] = v;
+    else delete tags()[pid];
+  };
+  Sc.setTag = (pid, t) => keepTag(pid, { ...Sc.tag(pid), t: Sc.tag(pid).t === t ? undefined : t });
+  Sc.setNote = (pid, n) => keepTag(pid, { ...Sc.tag(pid), n: String(n).slice(0, 80) || undefined });
+  Sc.sawPlayer = (pid) => {
+    const p = FM.S.players[pid];
+    if (!p || W.ownPlayer(p)) return;
+    FM.S.user.viewed = [pid].concat((FM.S.user.viewed || []).filter((x) => x !== pid)).slice(0, Sc.VIEWED);
+  };
+
+  // What is going on with a target that is anyone's to know: his fitness, his form, the lists and his contract
+  Sc.FORM = { games: 4, hot: 7.3, cold: 6.2 };
+  Sc.updates = (p) => {
+    const out = [];
+    if (p.inj) out.push(`Injured: ${U.plural(FM.Injury.weeksLeft(p), 'week')} out`);
+    if (p.form.length >= Sc.FORM.games) {
+      const avg = U.avg(p.form);
+      if (avg >= Sc.FORM.hot) out.push(`In form: ${avg.toFixed(2)} over ${U.plural(p.form.length, 'game')}`);
+      else if (avg <= Sc.FORM.cold) out.push(`Out of form: ${avg.toFixed(2)} over ${U.plural(p.form.length, 'game')}`);
+    }
+    if (p.listed) out.push('Transfer listed');
+    if (p.loanListed) out.push('Available on loan');
+    if (!p.clubId) out.push('Without a club');
+    else if (p.contract <= FM.S.year) out.push('Contract ends this season');
+    return out;
+  };
+
   Sc.level = function () {
     const S = FM.S,
       key = `${S.day}-${S.user.clubId}-${S.year}`;

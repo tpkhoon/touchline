@@ -86,6 +86,7 @@
       if (W.hasTrait(p, 'Loyal')) w *= 0.92;
       if (p.morale >= 75) w *= 0.96;
       else if (p.morale < 40) w *= 1.1;
+      w *= FM.Season.traitWage(p, club);
       w *= FM.Transfers.dirFactor();
     }
     return Math.round(w / 50) * 50;
@@ -148,7 +149,11 @@
       need *= 1 + 0.08 * (offered - wanted) * (p.hid.amb >= 14 ? 1.5 : 1);
     }
     // Release clause: ambitious players want a way out
-    const ambitious = p.hid.amb >= 13 || W.hasTrait(p, 'Mercenary');
+    const ambitious = p.hid.amb >= 13 || W.hasTrait(p, 'Mercenary') || W.hasTrait(p, 'Ambitious');
+    if (mode !== 'renew' && W.hasTrait(p, 'Homebody') && !FM.Season.atHome(p, club)) {
+      need *= 1.2;
+      notes.push('would rather stay in his own country');
+    }
     if (!W.hasTrait(p, 'Loyal')) {
       if (t.release > 0 && t.release <= p.value * 1.5) {
         need *= ambitious ? 0.9 : 0.95;
@@ -321,6 +326,8 @@
   // Apply agreed terms to the player
   Co.applyTerms = function (p, club, t, mode, fee = 0) {
     const s = S();
+    if (mode === 'renew' && W.isUser(club.id) && (W.age(p) <= 23 || ['key', 'regular'].includes(t.status)))
+      FM.People.threadStart(p, 'contract');
     p.wage = t.wage;
     p.contract = s.year + t.years - 1;
     p.deal = {

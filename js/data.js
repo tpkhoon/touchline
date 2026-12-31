@@ -674,6 +674,15 @@
     },
     Homesick: { icon: 'house', desc: 'Unsettled at a club outside his own country.' },
     'Needs Game Time': { icon: 'chair', desc: 'Sulks quickly when left out of the side.' },
+    Ambitious: {
+      icon: 'trendUp',
+      desc: 'While he is young, wants a bigger stage once he outgrows a club, and asks more to stay. Mellows with age.',
+    },
+    Homebody: {
+      icon: 'house',
+      desc: 'Happiest in his own country: stays for less there, and costs more to lure abroad.',
+    },
+    Troublemaker: { icon: 'worried', desc: 'Takes the bench badly and asks for more. Some grow out of it.' },
   };
 
   // ---------- Nations ----------
