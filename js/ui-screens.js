@@ -853,7 +853,7 @@
         comp = s.comps[c.comp],
         obj = FM.Season.objectives(c)[0],
         days = Math.max(1, o.until - now);
-      return `<div class="card"><div class="row">${C.crest(c, 42)}<div class="grow" style="min-width:0"><div class="b ellip">${esc(c.name)}</div><div class="small dim ellip">${comp ? `${esc(comp.name)}${comp.table[c.id] && comp.table[c.id].p ? ` · ${U.ordinal(W.position(c.id))}` : ''}` : ''} · ${UI.ico(FM.Lore.identity(c.identity, c).icon)} ${esc(FM.Lore.identity(c.identity, c).label)}</div></div><span class="pill">Rep ${U.repText(c.rep)}</span></div>
+      return `<div class="card"><div class="row">${C.crest(c, 42)}<div class="grow" style="min-width:0"><div class="b ellip">${esc(c.name)}</div><div class="small dim">${comp ? `${esc(comp.name)}${comp.table[c.id] && comp.table[c.id].p ? ` · ${U.ordinal(W.position(c.id))}` : ''}` : ''} · ${UI.ico(FM.Lore.identity(c.identity, c).icon)} ${esc(FM.Lore.identity(c.identity, c).label)}</div></div><span class="pill">Rep ${U.repText(c.rep)}</span></div>
         <div class="small muted" style="margin-top:8px;line-height:1.5">${esc(o.why === 'struggling' ? 'Struggling and wants a change.' : o.why === 'step up' ? 'A step up for you.' : 'A fresh start.')}${obj ? ` The board expect you to: ${esc(obj.text.toLowerCase())}.` : ''} Budget ${U.money(c.budget || 0)}.</div>
         <div class="row" style="margin-top:10px;gap:8px"><span class="tiny dim grow">Offer open for about ${days} day${days === 1 ? '' : 's'}</span><button class="btn sm" data-act="clubView" data-id="${c.id}">Look closer</button><button class="btn sm pri" data-act="takeJob" data-id="${c.id}">Accept</button></div></div>`;
     };
@@ -885,7 +885,7 @@
         const t = CL(o.id),
           comp = s.comps[t.comp],
           days = Math.max(1, o.until - now);
-        return `<div class="card"><div class="row">${C.crest(t, 42)}<div class="grow" style="min-width:0"><div class="tiny dim">JOB OFFER · THEY WANT YOU</div><div class="b ellip">${esc(t.name)}</div><div class="small dim ellip">${comp ? esc(UI.cname(comp)) : ''} · ${UI.ico(FM.Lore.identity(t.identity, t).icon)} ${esc(FM.Lore.identity(t.identity, t).label)}</div></div><span class="pill">Rep ${U.repText(t.rep)}</span></div>
+        return `<div class="card"><div class="row">${C.crest(t, 42)}<div class="grow" style="min-width:0"><div class="tiny dim">JOB OFFER · THEY WANT YOU</div><div class="b ellip">${esc(t.name)}</div><div class="small dim">${comp ? esc(UI.cname(comp)) : ''} · ${UI.ico(FM.Lore.identity(t.identity, t).icon)} ${esc(FM.Lore.identity(t.identity, t).label)}</div></div><span class="pill">Rep ${U.repText(t.rep)}</span></div>
         <div class="small muted" style="margin-top:8px;line-height:1.5">A step up from ${esc(c.name)}.${t.budget ? ` Budget ${U.money(t.budget)}.` : ''} Say yes and you leave ${esc(c.name)} at once.</div>
         <div class="row" style="margin-top:10px;gap:8px"><span class="tiny dim grow">${U.plural(days, 'day')} left</span><button class="btn sm" style="min-height:44px" data-act="clubView" data-id="${t.id}">Look closer</button><button class="btn sm" style="min-height:44px" data-act="poachNo" data-id="${t.id}">Decline</button><button class="btn sm pri" style="min-height:44px" data-act="poachAsk" data-id="${t.id}">Accept</button></div></div>`;
       })
@@ -951,7 +951,7 @@
     const row = (c) => {
       const comp = s.comps[c.comp],
         gate = FM.Season.jobGate(c);
-      return `<div class="row" style="padding:8px 0;border-top:1px solid var(--line);gap:10px">${C.crest(c, 34)}<div class="grow" style="min-width:0"><div class="b ellip">${esc(c.name)}</div><div class="tiny dim ellip">${comp ? esc(comp.name) : ''} · ${gate.ok ? odds(c) : esc(gate.why)}${c.boardConf < 45 ? ' · the board want a change' : ''}</div></div><button class="btn sm" data-act="clubView" data-id="${c.id}">Look</button><button class="btn sm pri" ${gate.ok && apps.length < 3 ? '' : 'disabled style="opacity:.4"'} data-act="jobApply" data-id="${c.id}">Apply</button></div>`;
+      return `<div class="row" style="padding:8px 0;border-top:1px solid var(--line);gap:10px">${C.crest(c, 34)}<div class="grow" style="min-width:0;overflow-wrap:anywhere"><div class="b">${esc(c.name)}</div><div class="tiny dim">${comp ? esc(comp.name) : ''} · ${gate.ok ? odds(c) : esc(gate.why)}${c.boardConf < 45 ? ' · the board want a change' : ''}</div></div><button class="btn sm" data-act="clubView" data-id="${c.id}">Look</button><button class="btn sm pri" ${gate.ok && apps.length < 3 ? '' : 'disabled style="opacity:.4"'} data-act="jobApply" data-id="${c.id}">Apply</button></div>`;
     };
     return `<div class="sec"><div class="h3">Job board</div><span class="dim small">${U.plural(board.length, 'club')} looking</span></div>
       ${apps.length ? `<div class="card"><div class="tiny dim">YOUR APPLICATIONS (${apps.length} of 3)</div>${apps.map((a) => `<div class="row small" style="padding:6px 0"><span class="grow">${esc(CL(a.id).name)}</span><span class="dim">reply in ${Math.max(1, a.reply - now)} day${a.reply - now <= 1 ? '' : 's'}</span></div>`).join('')}</div>` : ''}
@@ -4831,7 +4831,7 @@
               .filter((x) => !W.homeLeague(x))
               .map(
                 (x) =>
-                  `<div class="row small tap" style="margin-top:4px;min-height:32px" data-act="histComp" data-y="${e.year}" data-id="${esc(Object.keys(e.comps).find((k) => e.comps[k] === x))}">${C.flag(x.nat)} <span class="dim grow ellip">${esc(x.name)}</span>${C.crest(CL(x.champion), 16)} <b>${esc(CL(x.champion).name)}</b></div>`,
+                  `<div class="row small tap" style="margin-top:4px;min-height:32px" data-act="histComp" data-y="${e.year}" data-id="${esc(Object.keys(e.comps).find((k) => e.comps[k] === x))}">${C.flag(x.nat)} <span class="dim grow" style="min-width:0">${esc(x.name)}</span>${C.crest(CL(x.champion), 16)} <b>${esc(CL(x.champion).name)}</b></div>`,
               )
               .join('')}</div>`
           : ''

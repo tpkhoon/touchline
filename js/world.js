@@ -3998,7 +3998,9 @@
         n.resolved = '—';
         n.reply = 'You left the club before answering.';
       }
+      if (n.type === 'youth') n.done = true; // (the intake and the reviews are the next manager's)
     });
+    u.trials = []; // (the trialists were training with the old club)
     u.clubId = null;
     u.sacked = false;
     u.nation = u.nation || null;

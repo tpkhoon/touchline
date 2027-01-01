@@ -887,6 +887,9 @@ Priority order. Principle: make what the game already has remember what happened
 - [x] Existing careers are given the Ambitious, Homebody and Troublemaker traits once, on load
 - [x] Fixed a crash after a sacking or a move: a decision still waiting in the feed was later answered for a club you no longer had; it is now closed with the old job
 - [x] A goalkeeper is offered a loan only where he would be first choice (a backup keeper never got a game)
+- [x] Leaving a club now also closes its youth intake and review cards, and its trialists no longer follow you to the next job
+- [x] Job board on a phone: club and league names wrap in full instead of being cut off, so the chance of getting the job can be read
+- [x] Phone: information lines wrap instead of being cut off (price and wage in scout search, a loanee's club and appearances in the squad, a scout's regions, league names on job offers and in the archive)
 - [x] Shortlist digest: a card saying which targets are injured, in or out of form, listed, without a club or in the last year of a contract
 - [x] Smarter shortlists, first slice: filters (ready now, prospect, expiring or free, affordable, homegrown) that read only what you know of a player, your own tag and note on each, and a recently viewed list
 - [x] Dynamic rivalries that emerge, grow and cool down: cup knockouts, red cards and bad-tempered games, a title race decided by three points or fewer, and one of a club's three best sold to a club in the same country (more if he was a favourite); two levels, cooling every quiet summer, and a Rivalries card on the club screen says which and why
