@@ -111,6 +111,7 @@
       drb: [1.4, 1.0],
       aer: [1.2, 1.0],
       prs: [12, 4],
+      prg: [3.5, 1.8], // progressive passes
     },
     MID: {
       gls: [0.1, 0.1],
@@ -127,6 +128,7 @@
       drb: [0.9, 0.7],
       aer: [1.1, 0.9],
       prs: [15, 4],
+      prg: [5, 2.2],
     },
     DEF: {
       gls: [0.04, 0.06],
@@ -143,6 +145,7 @@
       drb: [0.7, 0.6],
       aer: [2.4, 1.6],
       prs: [11, 4],
+      prg: [4, 2],
     },
     GK: {
       pas: [28, 10],
@@ -197,14 +200,36 @@
   // The position groups the reference table is made for (js/refstats.js): wing-backs with full-backs, wide midfielders with wingers
   const FINE = { GK: 'GK', CB: 'CB', FB: 'FB', WB: 'FB', DM: 'DM', CM: 'CM', WM: 'W', AM: 'AM', W: 'W', ST: 'ST' };
   RS.refGroup = (pos) => FINE[pos] || null;
-  // The reference of a position: the measured table for his group where there is one, else the older estimate of the broad
-  // group (a metric the table has no figure for keeps the estimate)
+  // The reference of a position: the measured table for his group where there is one, else the estimate of the broad group.
+  // The table comes from one provider that counts passes, key passes, expected assists and progressive passes far more
+  // sparingly than those whose numbers people paste in, so for these the estimate sets the level and the table only how the
+  // positions within a broad group differ: its figure is scaled so that the broad group's average comes to the estimate.
+  const SPARSE = ['pas', 'kp', 'xa', 'prg'];
   RS.reference = function (pos) {
-    const base = REF[D.POS_GROUP[pos]],
-      t = D.REFSTATS && D.REFSTATS.groups && D.REFSTATS.groups[FINE[pos]];
+    const broad = D.POS_GROUP[pos],
+      base = REF[broad],
+      all = D.REFSTATS && D.REFSTATS.groups,
+      t = all && all[FINE[pos]];
     if (!t) return base;
     const ref = Object.assign({}, base);
-    for (const k in t) if (Array.isArray(t[k]) && !(pos !== 'GK' && ['sav', 'svp', 'cgp'].includes(k))) ref[k] = t[k];
+    for (const k in t) {
+      if (!Array.isArray(t[k]) || (pos !== 'GK' && ['sav', 'svp', 'cgp'].includes(k))) continue;
+      if (!SPARSE.includes(k)) {
+        ref[k] = t[k];
+        continue;
+      }
+      if (!base[k]) continue;
+      let sum = 0,
+        mins = 0;
+      for (const [g, G] of Object.entries(all))
+        if (D.POS_GROUP[g] === broad && Array.isArray(G[k])) {
+          sum += G[k][0] * G.minutes;
+          mins += G.minutes;
+        }
+      if (!sum) continue;
+      const f = base[k][0] / (sum / mins);
+      ref[k] = [t[k][0] * f, t[k][1] * f];
+    }
     return ref;
   };
 

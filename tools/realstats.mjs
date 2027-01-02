@@ -76,7 +76,7 @@ if ('test' in args) {
     passPct: 82,
   };
   // (three of these need the measured reference table, which is optional)
-  const measured = !!R.reference('FB').prg;
+  const measured = !!FM.D.REFSTATS;
   check(
     !measured || R.convert({ ...fbStats, pos: 'FB' }).ca > R.convert({ ...fbStats, pos: 'CB' }).ca,
     'a full-back is judged like a centre-back',

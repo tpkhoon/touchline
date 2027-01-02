@@ -1343,6 +1343,7 @@
         <button class="btn block" style="background:transparent;border-color:#243042;color:#9fb0c5" data-act="edOpenTitle">World editor</button>
         <button class="btn block" style="background:transparent;border-color:#243042;color:#9fb0c5" data-act="importSave">▼ Import a save</button>
         <div class="tiny center" style="color:#5d6d82;margin-top:8px">Prototype build · One-time purchase · No energy · No packs · No pay-to-win</div>
+        <div class="tiny center" style="color:#5d6d82;line-height:1.5">Match figures summarised from Wyscout (Pappalardo and Massucco, 2019) and DFL / Sportec (Bassek and others, 2025), both CC BY 4.0, with PFF FC and Metrica Sports data</div>
       </div></div>`;
   };
   // Load a save: the slots that have one, to pick from. Each can be renamed (a name of your own) or deleted (a second tap confirms)

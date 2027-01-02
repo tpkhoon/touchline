@@ -57,6 +57,7 @@
     "histcheck": "node tools/histcheck.mjs",
     "namecheck": "node tools/namecheck.mjs",
     "check:squadnations": "node tools/squadnations.mjs",
+    "refstats": "node --max-old-space-size=4096 tools/refstats-wyscout.mjs --write",
     "carries": "node --max-old-space-size=6144 tools/wyscout-carries.mjs",
     "carries:tracking": "node --max-old-space-size=4096 tools/tracking-carries.mjs",
     "events:pff": "node --max-old-space-size=4096 tools/pff-events.mjs",
