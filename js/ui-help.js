@@ -372,7 +372,94 @@
     UI._cer = { sm, slides: UI.seasonSlides(sm), i: 0 };
     showSlide();
   };
+  // Your finish (or what you won) on one picture
+  let shared = null;
+  UI.acts.shareSeason = () => {
+    if (!shared) return;
+    const sm = shared,
+      e = sm.entry,
+      c = CL(e.user.club),
+      st = sm.stars || {},
+      lg = e.comps[e.user.comp],
+      won = sm.trophies.length;
+    UI.shareStory({
+      kicker: `SEASON ${e.label}`,
+      title: won ? `${c.name}: ${sm.trophies.join(', ')}` : `${c.name} finish ${U.ordinal(sm.userPos)}`,
+      sub: [
+        lg ? lg.name : '',
+        sm.promoted ? 'Promoted' : sm.relegated ? 'Relegated' : '',
+        st.scorer ? `Top scorer: ${st.scorer.name} (${st.scorer.goals})` : '',
+        st.poty ? `Player of the season: ${st.poty.name}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      big: won ? String(won) : String(sm.userPos),
+      clubId: c.id,
+      year: e.year,
+    });
+  };
+  // Your league's final table on one picture, your club picked out
+  UI.acts.shareTable = async () => {
+    if (!shared) return;
+    const e = shared.entry,
+      lg = e.comps[e.user.comp];
+    if (!lg || !lg.table) return;
+    const c = CL(e.user.club),
+      cv = document.createElement('canvas');
+    cv.width = 1080;
+    cv.height = 1350;
+    const x = cv.getContext('2d');
+    x.fillStyle = '#0b0f14';
+    x.fillRect(0, 0, 1080, 1350);
+    x.fillStyle = c.colors[0];
+    x.fillRect(0, 0, 1080, 18);
+    x.fillStyle = '#fff';
+    x.font = '900 72px "Barlow Condensed", Impact, sans-serif';
+    x.fillText(lg.name.toUpperCase(), 60, 110, 960);
+    x.font = '800 30px Inter, sans-serif';
+    x.globalAlpha = 0.7;
+    x.fillText(`FINAL TABLE ${e.label}`, 60, 156);
+    x.globalAlpha = 1;
+    const rh = Math.min(52, Math.floor(1040 / lg.table.length)),
+      cols = [
+        ['P', 780, (r) => r.p],
+        ['GD', 900, (r) => (r.gd > 0 ? `+${r.gd}` : r.gd)],
+        ['PTS', 1020, (r) => r.pts],
+      ];
+    x.font = '800 24px Inter, sans-serif';
+    x.textAlign = 'right';
+    for (const [label, at] of cols) x.fillText(label, at, 206);
+    lg.table.forEach((r, i) => {
+      const y = 220 + i * rh,
+        mine = r.id === c.id;
+      if (mine) {
+        x.fillStyle = '#fff';
+        x.fillRect(40, y, 1000, rh);
+      }
+      x.fillStyle = mine ? '#0b0f14' : '#fff';
+      x.font = `${mine ? 800 : 500} ${Math.round(rh * 0.56)}px Inter, sans-serif`;
+      const base = y + rh * 0.7;
+      x.textAlign = 'right';
+      x.fillText(String(i + 1), 108, base);
+      for (const [, at, val] of cols) x.fillText(String(val(r)), at, base);
+      x.textAlign = 'left';
+      x.fillText(CL(r.id) ? CL(r.id).name : '', 136, base, 560);
+    });
+    x.fillStyle = '#fff';
+    x.font = '800 30px Inter, sans-serif';
+    x.fillText('TOUCHLINE', 60, 1310);
+    cv.toBlob(async (blob) => {
+      const r = await FM.Native.shareFile({
+        blob,
+        name: 'touchline-table.png',
+        type: 'image/png',
+        title: `${lg.name} ${e.label}`,
+      });
+      if (r === 'saved') UI.toast('Table image saved');
+    });
+  };
   UI.seasonFull = function (sm) {
+    shared = sm;
     const e = sm.entry;
     const c = e.user ? CL(e.user.club) : NOCLUB; // out of work all season: no club to review
     // only the leagues you follow (and your own) are told about: the whole world's champions would be a long list
@@ -418,6 +505,8 @@
       ${e.intl && e.intl.length ? `<div class="card flat"><div class="small b dim">THIS SUMMER</div>${e.intl.map((x) => `<div class="row small" style="margin-top:6px"><span class="grow">${esc(x.name)}</span><b>${C.flag(FM.S.nteams[x.winner].code)} ${esc(FM.S.nteams[x.winner].name)}</b></div>`).join('')}</div>` : ''}
       ${UI.backupDue() ? `<div class="warnline row" id="backupNudge" style="gap:10px"><span class="grow">A good moment to export a backup of your career — one small file, safe anywhere.</span><button class="btn sm" data-act="exportSave">Export</button></div>` : ''}
       <div class="small muted center" style="margin:10px 0">Everything has been written into the Football Archive.<br>Players have aged, contracts expired, veterans retired, and the world moved on — check the feed.</div>
+      ${e.user ? '<button class="btn block" style="margin-bottom:8px" data-act="shareSeason">Share your season as a card</button>' : ''}
+      ${e.user && e.comps[e.user.comp]?.table ? '<button class="btn block" style="margin-bottom:8px" data-act="shareTable">Share the final table as a card</button>' : ''}
       <button class="btn pri block" data-act="closeSheet">Start ${FM.Season.seasonLabel()} →</button>`,
       { title: 'End of season' },
     );

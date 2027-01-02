@@ -2313,7 +2313,7 @@
       now = Sea.dayIndex();
     const pool = Object.values(S.players).filter((p) => !p.clubId && !p.retired);
     if (!pool.length) return;
-    const clubs = Object.values(S.clubs).filter((c) => !W.isUserSide(c.id));
+    const clubs = Object.values(S.clubs).filter((c) => !W.isUserSide(c.id) && !c.dissolved);
     const room = new Map(clubs.map((c) => [c.id, W.squadTarget(c) - W.squad(c.id).length])); // a real gap in the squad
     // Only a real squad gap gets filled (a club under its squad size, short in that position). In the window clubs
     // use transfers (T.fillGap) or free agents; once it has shut, a free agent is the only way to fill a gap.
@@ -3530,7 +3530,7 @@
     const spare = {};
     for (const p of Object.values(S.players)) if (!p.clubId && !p.retired) (spare[p.pos] = spare[p.pos] || []).push(p);
     Object.values(S.clubs).forEach((c) => {
-      if (W.isUser(c.id) || W.army(c)) return;
+      if (W.isUser(c.id) || W.army(c) || c.dissolved) return;
       const sq = W.squad(c.id);
       const need = W.squadTarget(c) - sq.length;
       const want = W.squadWant(c);

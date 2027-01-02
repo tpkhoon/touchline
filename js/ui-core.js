@@ -1675,6 +1675,8 @@
     avatar: NG.avatar,
   });
   UI.acts.newCareer = () => {
+    Object.assign(NG, { founding: false, found: null });
+    if (NG.view === 'found') NG.view = 'ask';
     NG.step = 0;
     const free = FM.Save.SLOTS.find((n) => !UI.slotMeta(n));
     NG.slot = free || 1;
@@ -1834,6 +1836,8 @@
     } else if (NG.step === 1) {
       const G = FM.Guide;
       const view = NG.view || (NG.club ? 'browse' : 'ask');
+      // (backing out of the create-a-club form drops the club that would have made way)
+      if (NG.founding && view !== 'found') Object.assign(NG, { founding: false, club: null });
       const money = (idt) =>
         idt.budget >= 1.6
           ? 'Deep pockets'
@@ -1914,7 +1918,9 @@
       const foot = (extra) =>
         `<div class="actions ng-foot"><button class="btn sm" data-act="ngBack" aria-label="Back">←</button>${extra}<button class="btn sm" data-act="ngRandom">Random</button><button class="btn sm" data-act="ngUnemployed">No club</button><button class="btn sm pri grow" data-act="ngNext" ${NG.club && NG.club !== 'none' ? '' : 'disabled'}><span style="display:block;overflow:hidden;text-overflow:ellipsis">${NG.club && NG.club !== 'none' ? `${esc(D.allClubRows().find((r) => 'c_' + r[1] === NG.club)[0])} →` : 'Next →'}</span></button></div>`;
       const rowOf = (code) => D.allClubRows().find((r) => r[1] === code);
-      if (view === 'ask') {
+      if (view === 'found') {
+        body = UI.ngFoundView();
+      } else if (view === 'ask') {
         // (arranged by continent: each has an "anywhere in" line, then its nations, each with its leagues)
         const leagueOpts = G.byContinent()
           .map(
@@ -1950,6 +1956,7 @@
           <div class="ng-label">Where?</div><select id="ng-where"><option value="any" ${NG.want.where === 'any' ? 'selected' : ''}>Anywhere in the world</option>${leagueOpts}</select>
           <div class="actions" style="margin-top:18px"><button class="btn pri" data-act="ngSuggest">Suggest clubs</button><button class="btn" data-act="ngView" data-v="browse">Browse all ${U.plural(D.facts().clubs, 'club')}</button></div>
           <div class="actions" style="margin-top:8px"><button class="btn sm" data-act="ngStories">Story starts</button><button class="btn sm" data-act="ngFirst">Good first clubs</button></div>
+          <div class="actions" style="margin-top:8px"><button class="btn sm" data-act="ngFound">Create your own club</button></div>
           ${UI.dbCard()}
           ${foot('')}`;
       } else if (view === 'story') {
@@ -2046,6 +2053,7 @@
         }</div>`;
     }
     app.innerHTML = `<div class="title">${body}</div>`;
+    if ($('#ng-flg')) UI.ngFoundBind();
     const simBox = $('#ng-sim');
     if (simBox) simBox.addEventListener('toggle', () => (NG.simOpen = simBox.open));
     // Profile fields update as you type; the preview line follows along
@@ -2194,6 +2202,8 @@
   // The clubs and leagues the picker lists just changed (a database came or went): a club chosen before may be gone, and
   // the filters and suggestions were made against the old list
   const ngDataChanged = () => {
+    Object.assign(NG, { founding: false, found: null });
+    if (NG.view === 'found') NG.view = 'ask';
     const there = NG.club && NG.club !== 'none' && D.allClubRows().some((r) => 'c_' + r[1] === NG.club);
     if (NG.club !== 'none' && !there) {
       NG.club = null;
@@ -2294,11 +2304,13 @@
     UI.newCareer();
   };
   UI.acts.ngUnemployed = () => {
+    NG.founding = false;
     NG.club = 'none';
     NG.step = 2;
     UI.newCareer();
   };
   UI.acts.ngClub = (d) => {
+    NG.founding = false;
     NG.club = d.id;
     const y = $('.title').scrollTop;
     UI.newCareer();
@@ -2306,6 +2318,7 @@
   };
   // Pick any club at random and scroll it into view
   UI.acts.ngRandom = () => {
+    NG.founding = false;
     const all = D.allClubRows()
       .filter((r) => !r[9]) // not a B team
       .map((r) => 'c_' + r[1])
@@ -2390,7 +2403,7 @@
         W.newManager(ngProfile(), 38, NG.nat);
         if (!FM.S.staffPool) W.refreshStaffPool();
         W.goUnemployed('start');
-      } else W.takeCharge(NG.club, ngProfile());
+      } else if (!NG.founding) W.takeCharge(NG.club, ngProfile());
       await step(prepared ? 'Filling the squads' : 'Writing the history', 85);
       if (prepared)
         W.topUpFullSquads(); // (the leagues you play in full need the bigger squads)
@@ -2398,8 +2411,16 @@
         await runSteps(W.seedHistorySteps());
         await runSteps(W.seedLegendsSteps());
       }
+      // (a club of your own is founded once the world and its past are made, so the past stays with the club it replaces)
+      let founded = null;
+      if (NG.founding) {
+        founded = FM.Found.found(NG.found);
+        W.takeCharge(founded.id, ngProfile());
+        if (prepared) W.topUpFullSquads();
+      }
       await step('Saving your career', 95);
       FM.Stories.welcome();
+      if (founded) FM.Found.announce(founded);
       UI.slot = NG.slot;
       UI.forgetPlace(NG.slot);
       UI.save();

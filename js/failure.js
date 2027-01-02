@@ -85,6 +85,7 @@
     comp.clubs = comp.clubs.filter((id) => id !== c.id);
     c.dissolved = S.year;
     c.comp = null;
+    c.sim = 'minimal'; // (with no league it is nobody's buyer)
     // the vacancy is filled from the division below, and so on down: the best club of each takes the place above it
     let cur = comp;
     const stepped = [];

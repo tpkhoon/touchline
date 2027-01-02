@@ -2,6 +2,14 @@
 
 Jan 2, 2027 · Source: [Claude Docs version](https://claude.ai/code/artifact/e233d43c-4d87-4b44-a3ed-0310bbfea1ea) · Generated from the Shipped list in [docs/ROADMAP.md](ROADMAP.md) by tools/changelog.mjs (npm run changelog); do not edit it here. Newest first.
 
+## Create your own club
+
+- Mid-match, the assistant now says which flank you are being hurt down when most of their chances are made on one side by more than one player, and offers to hold the full-back or send a midfielder across (`FM.Prompts`).
+- A new career can begin with a club of your own: "Create your own club" on the choose-your-club screen. It takes the league place of a club that folds (the weakest by default), with its own name, colours, crest, ground and money, a new squad, a derby with an unrivalled neighbour if there is one and no invented past; new clubs that join a world later no longer show a record crowd or record results from before they existed either. A club that has folded (this way or by going bust) also no longer signs players or brings through an academy intake.
+- Share cards for your season's finish (on the end-of-season review), your league's final table and a player's career (on the profile, under "Story so far"). The "share your football world" card no longer ends in "undefined".
+- After a match, "What followed your calls" sets each touchline decision against the chances and goals before and after it, and says what a substitute went on to do. It reports what followed, not what caused it.
+- A story card when one of your players reaches 50, 100 and more goals for the club, or career goal number 100, 200 and more.
+
 ## Playtest feedback, round 24
 
 - **Loans on the squad screen, first club, editor confirmation:** (1) a player on loan at your club has "on loan from {club}" on his line in the squad list (as well as the "Loan · club" pill), and your own players out on loan are listed under "Out on loan" on the squad screen, with the club they are at. (2) A player's first club is the club that trained him: the seasons at 17 to 19 of a player made with the world are at his youth club (`p.youth` or `p.trainedAt`), with the first spell and the rows to match; older saves have his first seasons moved there, once, when his profile is opened (`W.reworkPast`, history version 2). (3) Applying changes in the world editor, for a new career or a career in progress, ends with a sheet that stays until closed: how many changes were made and the first twelve of them.

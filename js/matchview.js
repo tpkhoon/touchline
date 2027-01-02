@@ -353,6 +353,7 @@
   UI.acts.kickoff = () => {
     UI.closeAllSheets();
     const fx = FM.Season.userFixture();
+    if (!fx) return UI.render(); // (nothing to kick off: the screen was out of date)
     FM.Season.startUserMatch(fx);
     UI.save();
     MV.start(fx, false);
@@ -387,6 +388,7 @@
   MV.start = function (fx, instant) {
     // a new match: nothing of the last one's post-match screen is left, and its result is not this one's
     document.getElementById('postOv')?.remove();
+    MV.promptLog = [];
     MV.applied = false;
     const m = new FM.Match({
       h: fx.h,
@@ -1016,7 +1018,8 @@
     st.prompt = null;
     if (msg) MV.ticker('' + msg);
     if (o.sub !== undefined) MV.subsSheet(o.sub >= 0 ? o.sub : null);
-    MV.promptLog = (MV.promptLog || []).concat([`${MV.m.clock} ${p.title} → ${o.label}`]);
+    // (a change of player is noted when it is made)
+    if (o.sub === undefined && !o.subIn) FM.Matchday.call(MV.m, `${p.title}: ${o.label}`);
   };
   UI.acts.mPause = () => {
     const st = MV.st;
@@ -1080,6 +1083,7 @@
       return MV.shoutSheet();
     }
     MV.ticker(`${r.msg}`);
+    FM.Matchday.call(MV.m, `Shout: ${FM.Match.SHOUTS[d.k].label}`);
     UI.acts.mResume();
   };
   MV.tacticsSheet = function () {
@@ -1118,12 +1122,16 @@
   UI.acts.mTac = (d) => {
     MV.m.sides[MV.us].tactic[d.k] = d.v;
     MV.ticker(d.k === 'rest' ? `Rest defence: ${d.v} back` : `Switched to ${d.v}`);
+    FM.Matchday.call(MV.m, d.k === 'rest' ? `Rest defence: ${d.v} back` : `Switched to ${d.v}`);
     MV.tacticsSheet();
   };
   UI.acts.mForm = (d) => {
     const sd = MV.m.sides[MV.us];
     if (MV.m.changeAt == null) MV.m.changeAt = MV.m.momentum.length;
-    if (MV.m.changeFormation(sd, d.v)) MV.ticker(`Formation changed to ${d.v}`);
+    if (MV.m.changeFormation(sd, d.v)) {
+      MV.ticker(`Formation changed to ${d.v}`);
+      FM.Matchday.call(MV.m, `Formation: ${d.v}`);
+    }
     MV.tacticsSheet();
   };
   UI.acts.mPlanB = () => {
@@ -1132,12 +1140,14 @@
     if (!B) return;
     if (MV.m.changeAt == null) MV.m.changeAt = MV.m.momentum.length;
     MV.m.switchTactic(sd, B);
+    FM.Matchday.call(MV.m, `Switched to ${FM.S.user.swapBack ? 'Plan A' : 'Plan B'}`);
     MV.ticker(`${FM.S.user.swapBack ? 'Plan A' : 'Plan B'}: ${B.formation}, ${B.buildup}, ${B.press}`);
     MV.tacticsSheet();
   };
   UI.acts.mInv = () => {
     const T = MV.m.sides[MV.us].tactic;
     T.invFB = !T.invFB;
+    FM.Matchday.call(MV.m, `Inverted full-backs ${T.invFB ? 'on' : 'off'}`);
     MV.tacticsSheet();
   };
   UI.acts.mResume = () => {
@@ -1190,6 +1200,7 @@
     const sd = MV.m.sides[MV.us],
       ev = MV.m.makeSub(sd, i, pid, null);
     if (ev) {
+      FM.Matchday.call(MV.m, `${W.short(P(ev.pid))} on for ${ev.out ? W.short(P(ev.out)) : '—'}`, ev.pid);
       // (the "Choose a replacement." line of the call that opened the sheet is done with once the change is made)
       const tk = document.getElementById('mTicker');
       if (tk)
@@ -1315,6 +1326,27 @@
       )
       .join('')}${w.causes.length ? '' : '<div class="tiny dim">Nothing stood out: an ordinary match.</div>'}</div>`;
   };
+  // Your calls from the touchline, each with the chances and goals before and after it
+  MV.callsCard = function (m) {
+    const list = FM.Matchday.calls(m, MV.us);
+    const pre = (MV.promptLog || [])
+      .map((l) => `<div class="small muted" style="margin-top:6px">${esc(l)}</div>`)
+      .join('');
+    if (!list.length) return pre ? `<div class="card"><div class="h3">Before kick-off</div>${pre}</div>` : '';
+    const word = {
+      better: ['Better after', 'var(--good)'],
+      worse: ['Worse after', 'var(--bad)'],
+      same: ['Much the same', 'var(--ink2)'],
+    };
+    const line = (label, t) =>
+      `<div class="row tiny dim" style="gap:8px"><span class="grow">${label}</span><span>xG ${t.xg[0].toFixed(2)} – ${t.xg[1].toFixed(2)}</span><b style="min-width:34px;text-align:right">${t.goals[0]}–${t.goals[1]}</b></div>`;
+    return `<div class="card"><div class="h3">What followed your calls</div><div class="tiny dim">Chances and goals, yours first. Football has other reasons too.</div>${pre}${list
+      .map(
+        (c) =>
+          `<div style="padding:8px 0;border-top:1px solid var(--line);margin-top:6px"><div class="row small" style="gap:8px;align-items:flex-start"><span class="dim" style="width:30px;flex:none">${c.min}'</span><b class="grow">${c.text.map(esc).join(' · ')}</b>${c.verdict ? `<span class="tiny b" style="flex:none;color:${word[c.verdict][1]}">${word[c.verdict][0]}</span>` : ''}</div>${line('Up to then', c.before)}${line(`The ${U.plural(c.left, 'minute')} after`, c.after)}${c.did.map((x) => `<div class="tiny" style="color:var(--good)">${esc(W.short(P(x.pid)))}: ${[x.goals ? U.plural(x.goals, 'goal') : '', x.assists ? U.plural(x.assists, 'assist') : ''].filter(Boolean).join(', ')}</div>`).join('')}</div>`,
+      )
+      .join('')}</div>`;
+  };
   MV.renderPost = function () {
     const m = MV.m,
       res = m.result(),
@@ -1360,7 +1392,7 @@
               `<div class="row small" style="padding:5px 0;border-top:1px solid var(--line)"><span class="dim" style="width:40px">${e.min || ''}</span><span class="grow">${MV.teamTag(m, e.side)}${e.k === 'goal' ? '' : e.k === 'chance' ? (e.outcome === 'saved' ? '' : '') : ''}${esc(e.text)}</span></div>`,
           )
           .join('')}</div>
-        ${MV.promptLog && MV.promptLog.length ? `<div class="card"><div class="h3">Your decisions</div>${MV.promptLog.map((l) => `<div class="small muted" style="margin-top:6px">${esc(l)}</div>`).join('')}</div>` : ''}`;
+        ${MV.callsCard(m)}`;
     } else if (t === 'ratings') {
       const marks = MV.markers(m);
       // the starting XI in formation order (goalkeeper to striker), then the substitutes in the order they came on
@@ -1422,7 +1454,6 @@
     const m = MV.m;
     if (UI.simBusy) return;
     document.getElementById('postOv')?.remove();
-    MV.promptLog = [];
     // Our result was applied at full time (MV.post); the rest of the world's day runs in the simulation worker
     if (!MV.applied) FM.Season.applyUserMatch(m);
     MV.applied = false;

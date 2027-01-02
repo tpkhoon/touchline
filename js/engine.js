@@ -2504,6 +2504,55 @@
         };
         const [maker, nMaker] = tally((e) => e.ast) || [];
         const [kind, nKind] = tally((e) => e.type) || [];
+        // Down one flank: two or more of their players creating from the same side, which the chance types alone do not say
+        // (read from where each creator stands: their left is our right)
+        const flank = { L: [], R: [] };
+        for (const e of theirs) {
+          const at = e.ast && m.onPitch(op).find((x) => x.p.id === e.ast);
+          const s = at && D.slotSide(op.slots[at.i]);
+          if (s) flank[s].push(at.p);
+        }
+        const theirSide = flank.L.length >= flank.R.length ? 'L' : 'R',
+          down = flank[theirSide];
+        if (down.length >= 4 && down.length >= theirs.length * 0.6 && new Set(down).size > 1) {
+          const ours = theirSide === 'L' ? 'right' : 'left';
+          const guard = m
+            .onPitch(sd)
+            .filter((x) => D.slotSide(sd.slots[x.i]) === (theirSide === 'L' ? 'R' : 'L'))
+            .sort((a, b) => a.p.attrs.tackling - b.p.attrs.tackling)
+            .find((x) => ['FB', 'WB', 'WM', 'W'].includes(sd.slots[x.i].t));
+          const who = [...new Set(down)].slice(0, 2).map((p) => W.short(p));
+          return mk('insight', {
+            icon: 'search',
+            title: `They are getting at our ${ours}`,
+            body: `${U.plural(down.length, 'chance')} of ${theirs.length} have been made on that side, by ${who.join(' and ')}.`,
+            quote: quote(
+              anl.vacant ? asst : anl,
+              guard ? `${W.short(guard.p)} is being left on his own over there.` : 'Nobody is covering that side.',
+            ),
+            options: [
+              {
+                label: 'Hold the full-back',
+                desc: 'Nobody bombs on from that side: their attack ↓, ours ↓ a little',
+                apply: () => {
+                  op.mods.att -= 0.04;
+                  sd.mods.att -= 0.02;
+                  return `The ${ours} side stays at home.`;
+                },
+              },
+              {
+                label: 'Send help across',
+                desc: 'A midfielder covers that side: their attack ↓, our midfield ↓ a little',
+                apply: () => {
+                  op.mods.att -= 0.04;
+                  sd.mods.mid -= 0.02;
+                  return `The midfield shuffles over to the ${ours}.`;
+                },
+              },
+              { label: 'Carry on', apply: () => 'You back your players.' },
+            ],
+          });
+        }
         const mp = maker && FM.S.players[maker];
         if (mp && nMaker >= 3 && nMaker >= theirs.length * 0.5) {
           return mk('insight', {

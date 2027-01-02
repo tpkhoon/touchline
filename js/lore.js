@@ -1283,6 +1283,7 @@
     if (!st.lore || !st.lore.clubs || !c) return;
     c.legends = c.legends || [];
     st.lore.clubs[c.id] = L.clubDetails(c, archiveFacts());
+    st.lore.clubs[c.id].fresh = true; // (so no record crowd or result from before it existed is shown)
   };
   L.ensure = function () {
     const st = S();

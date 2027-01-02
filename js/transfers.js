@@ -1113,6 +1113,7 @@
         const dests = Object.values(S.clubs).filter(
           (c) =>
             c.id !== v.clubId &&
+            !c.dissolved &&
             c.nat !== nationOf(v.clubId) &&
             (c.sim === 'minimal' || c.rep < S.clubs[v.clubId].rep - 5) &&
             !W.isUserSide(c.id),
@@ -1302,7 +1303,7 @@
       return levels.get(key);
     };
     // (every prospect used to look through every club of the world, working out each one's squad again each time)
-    const everyClub = Object.values(S.clubs);
+    const everyClub = Object.values(S.clubs).filter((c) => !c.dissolved);
     const squads = new Map();
     let squadsVer = -1;
     const squadOf = (d) => {

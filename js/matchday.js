@@ -467,6 +467,56 @@
     }
     return { lines, fix };
   };
+  // ---------- What your calls were followed by ----------
+  // Every call from the touchline is noted with the minute (calls in one minute are one); after the match each is read against
+  // the shots before and after it. It says what followed, not that the call caused it.
+  // The last minute played (the match clock itself reads 0 at the half-time and full-time whistles)
+  const played = (m) => {
+    for (let i = m.idx - 1; m.timeline && i >= 0; i--) if (m.timeline[i].m) return m.timeline[i].m;
+    return m.minute;
+  };
+  Md.call = function (m, text, pid) {
+    const now = played(m);
+    const list = (m.calls = m.calls || []);
+    let c = list[list.length - 1];
+    if (!c || c.min !== now) list.push((c = { min: now, ev: m.events.length, text: [], pids: [] }));
+    if (!c.text.includes(text)) c.text.push(text);
+    if (pid) c.pids.push(pid);
+  };
+  Md.calls = function (m, us) {
+    const tally = (events) => {
+      const t = { xg: [0, 0], goals: [0, 0] };
+      for (const e of events) {
+        if (e.k !== 'chance' && e.k !== 'goal') continue;
+        const k = e.side === us ? 0 : 1;
+        t.xg[k] += e.xg || 0;
+        if (e.k === 'goal') t.goals[k]++;
+      }
+      return t;
+    };
+    return (m.calls || []).map((c) => {
+      const before = tally(m.events.slice(0, c.ev)),
+        after = tally(m.events.slice(c.ev)),
+        left = played(m) - c.min;
+      // (ten minutes either side at least, or there is nothing to compare)
+      let verdict = null;
+      if (c.min >= 10 && left >= 10) {
+        const net = (t, mins) => ((t.xg[0] - t.xg[1]) / mins) * 30,
+          shift = net(after, left) - net(before, c.min);
+        verdict = shift > 0.25 ? 'better' : shift < -0.25 ? 'worse' : 'same';
+      }
+      // what the players brought on by it then did
+      const did = c.pids
+        .map((pid) => ({
+          pid,
+          goals: m.events.slice(c.ev).filter((e) => e.k === 'goal' && e.pid === pid).length,
+          assists: m.events.slice(c.ev).filter((e) => e.k === 'goal' && e.ast === pid && !e.noAst).length,
+        }))
+        .filter((x) => x.goals || x.assists);
+      return { min: c.min, text: c.text, before, after, left, verdict, did };
+    });
+  };
+
   // ---------- Why it went that way ----------
   // After a match: what decided it, from what the engine counted, set against what each tactic is supposed to do. Each cause
   // names the tactic or the event behind it (a high press and the counters it left room for, a low block and the chances it

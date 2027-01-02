@@ -116,6 +116,7 @@
   // In memory the user's tactic and their club's tactic are one object; JSON (saves, the simulation worker)
   // splits them into copies, so point the club back at the tactic the manager actually edits
   Sv.relink = function (s) {
+    if (FM.Found) FM.Found.adoptGeo(s); // (a founded club plays where the club it replaced did)
     const c = s.user && s.clubs[s.user.clubId];
     if (c && s.user.tactic) c.tactic = s.user.tactic;
     return s;

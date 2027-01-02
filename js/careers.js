@@ -770,7 +770,7 @@
   Sea.youthIntake = function () {
     const S = FM.S;
     Object.values(S.clubs).forEach((c) => {
-      if (W.army(c)) return; // the army's club has no academy
+      if (W.army(c) || c.dissolved) return; // the army's club has no academy, a folded club none left
       const acad = c.facilities.academy || 2;
       const n = 2 + Math.floor(acad / 2) + (c.identity === 'youth' ? 1 : 0);
       const made = [];

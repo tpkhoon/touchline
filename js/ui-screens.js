@@ -1097,7 +1097,7 @@
     x.font = '800 30px Inter, sans-serif';
     x.fillText('TOUCHLINE STORIES', 60, 1290);
     x.textAlign = 'right';
-    x.fillText(`${c.name} · ${n.year}`, 1020, 1290);
+    x.fillText(`${c.name} · ${n.year || S().year}`, 1020, 1290);
     cv.toBlob(async (blob) => {
       const r = await FM.Native.shareFile({ blob, name: 'touchline-story.png', type: 'image/png', title: n.title });
       if (r === 'saved') UI.toast('Story image saved');
@@ -2573,8 +2573,32 @@
     const worst = (p.injHist || []).slice().sort((a, b) => b[2] - a[2])[0];
     if (worst && worst[2] >= 8)
       out.push(`His longest layoff: ${worst[1].toLowerCase()}, ${U.plural(worst[2], 'week')} (${worst[0]}).`);
-    return `<div class="card"><div class="h3">Story so far</div><div class="small" style="margin-top:8px;line-height:1.6">${out.map(esc).join(' ')}</div></div>${chainCard(p)}`;
+    return `<div class="card"><div class="h3">Story so far</div><div class="small" style="margin-top:8px;line-height:1.6">${out.map(esc).join(' ')}</div>${p.career.apps ? `<button class="btn sm block" style="margin-top:10px" data-act="sharePlayer" data-id="${esc(p.id)}">Share career as a card</button>` : ''}</div>${chainCard(p)}`;
   }
+  // His career on one picture (the story card's layout)
+  UI.acts.sharePlayer = (d) => {
+    const p = S().players[d.id];
+    if (!p) return;
+    const gk = p.pos === 'GK',
+      cs = (p.history || []).reduce((t, h) => t + (h.cs || 0), 0) + (p.season.cs || 0),
+      c = p.clubId && CL(p.clubId);
+    UI.shareStory({
+      kicker: p.retired ? 'A CAREER' : 'CAREER SO FAR',
+      title: W.name(p),
+      sub: [
+        c ? c.name : 'Without a club',
+        U.plural(p.career.apps, 'game'),
+        gk ? U.plural(cs, 'clean sheet') : U.plural(p.career.goals, 'goal'),
+        p.intl && p.intl.caps ? U.plural(p.intl.caps, 'cap') : '',
+        U.plural(new Set(p.career.spells.map((s) => s.c)).size, 'club'),
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      // (a handful is no headline: a defender's card leads with his games)
+      big: String((gk ? cs : p.career.goals) >= 10 ? (gk ? cs : p.career.goals) : p.career.apps),
+      clubId: p.clubId,
+    });
+  };
   // What came of your choices about him (FM.People.threadStart)
   function chainCard(p) {
     if (!p.chain || !p.chain.length) return '';

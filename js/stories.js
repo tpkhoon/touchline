@@ -189,6 +189,8 @@
       : `${W.age(p)}-year-old ${NOUN[p.pos]} from ${D.NATIONS[p.nat].name}`;
   FM.Stories = { describe, DEMONYM, NOUN };
   const St = FM.Stories;
+  // The mark a tally went past in going from `before` to `after`, if any
+  St.crossed = (before, after, marks) => marks.find((m) => before < m && after >= m) || 0;
   const C = (id) => FM.S.clubs[id];
   const P = (id) => FM.S.players[id];
 
@@ -466,6 +468,22 @@
           clubId: club.id,
           pid,
         });
+      // goals: the club's mark first, else the career's (one card for one goal)
+      const forClub = scored && sp && St.crossed(sp.goals - scored, sp.goals, [50, 100, 150, 200, 250, 300]),
+        inAll = scored && St.crossed(p.career.goals - scored, p.career.goals, [100, 200, 300, 400, 500]);
+      if (forClub || inAll)
+        St.share({
+          kicker: 'MILESTONE',
+          title: forClub
+            ? `${U.plural(forClub, 'goal')} for ${club.name}`
+            : `${W.name(p)} scores career goal number ${inAll}`,
+          sub: forClub
+            ? `${W.name(p)} gets there in ${U.plural(sp.apps, 'game')}.`
+            : `${U.plural(p.career.apps, 'game')} it has taken, at ${U.plural(W.age(p), 'year')} old.`,
+          big: String(forClub || inAll),
+          clubId: club.id,
+          pid,
+        });
     });
     if (hat)
       St.share({
@@ -669,7 +687,8 @@
       it = s.intro;
     if (!it || it.year !== s.year || !opp || opp.sim === 'nation') return;
     const asst = FM.Staff.get('assistant');
-    const founded = (id) => (D.CLUB_INFO[id.slice(2)] || [])[2];
+    // (from the club itself, which is saved; a club founded this year has no old quarrel to speak of)
+    const founded = (id) => (s.clubs[id].founded < s.year ? s.clubs[id].founded : null);
     if (c.rival === opp.id) {
       if (it.derby) return;
       it.derby = true;
@@ -678,7 +697,7 @@
       FM.News.add({
         type: 'club',
         title: `Derby week: ${U.theName(c.derby)}`,
-        body: `${opp.name} are ${U.ordinal(W.position(opp.id))} in the table, you are ${U.ordinal(W.position(c.id))}, and neither will care. ${a && b ? `The clubs were founded in ${a} and ${b}, and the towns have been arguing ever since. ` : ''}Win it and the fans forgive a lot; lose it and they remember for years.\n\n${asst.fn} ${asst.ln}: "They raise their game against us every time. Don't let the crowd decide it."`,
+        body: `${opp.name} are ${U.ordinal(W.position(opp.id))} in the table, you are ${U.ordinal(W.position(c.id))}, and neither will care. ${a && b ? `The clubs were founded in ${a} and ${b}, and the towns have been arguing ever since. ` : ''}Win it and the fans forgive a lot; lose it and they remember for years.\n\n${asst.fn} ${asst.ln}: "${a && b ? "They raise their game against us every time. Don't let the crowd decide it." : 'Nobody knows what this fixture is yet. Whatever happens first is what they will sing about.'}"`,
         clubId: c.id,
       });
       return;

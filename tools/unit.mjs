@@ -3403,6 +3403,70 @@ eq(
   }
 }
 
+// ---- founding your own club: who can make way, what the money buys, what the form refuses ----
+{
+  const F = FM.Found;
+  const out = F.replaceable('D1');
+  ok(out.length > 10 && out[0][6] <= out[out.length - 1][6], 'the weakest club is offered first');
+  const parents = new Set(D.allClubRows().map((r) => r[9]));
+  ok(
+    out.every((r) => !r[9] && !parents.has(r[1])),
+    'no B team and no club with one makes way',
+  );
+  const [small, mid, backed] = ['small', 'mid', 'backed'].map((s) => F.repFor('D1', s, out[0][1]));
+  ok(small < mid && mid < backed, 'more money, higher standing');
+  const good = { league: 'D1', replace: out[0][1], name: 'Harbour Athletic', short: 'har', city: 'Northport' };
+  eq(F.check(good).errors.length, 0, 'a filled form passes');
+  eq(F.check(good).spec.short, 'HAR', 'the short name is put in capitals');
+  eq(F.check({ ...good, name: '<b>"x"</b>  Town' }).spec.name, 'bx/b Town', 'markup characters are taken out');
+  eq(
+    F.check({ ...good, name: out[1][0].toUpperCase(), short: 'A1', city: ' ', replace: 'NOPE' }).errors.map(
+      (e) => e[0],
+    ),
+    ['name', 'short', 'city', 'replace'],
+    'a taken name, a bad short name, no city and no club are each refused',
+  );
+  eq(F.check({ ...good, nick: 'Canaries' }).spec.nick, 'Canaries', "the manager's nickname is kept as typed");
+}
+
+// ---- a goal tally going past a mark is told once, however many he scored that day ----
+{
+  const St = FM.Stories;
+  eq(St.crossed(49, 50, [50, 100]), 50, 'the fiftieth goal');
+  eq(St.crossed(98, 101, [50, 100]), 100, 'past a mark with a hat-trick');
+  eq(St.crossed(50, 51, [50, 100]), 0, 'not told again');
+}
+
+// ---- what followed a call from the touchline ----
+{
+  const Md = FM.Matchday;
+  const shot = (k, side, xg, pid) => ({ k, side, xg, pid });
+  const m = { minute: 30, events: [shot('chance', 1, 0.6), shot('goal', 1, 0.4)] };
+  Md.call(m, 'High Press');
+  Md.call(m, 'Sub', 'p1');
+  eq(m.calls.length, 1, 'calls in one minute are one');
+  m.events.push(shot('goal', 0, 0.5, 'p1'), shot('chance', 0, 0.3));
+  m.minute = 90;
+  const [c] = Md.calls(m, 0);
+  eq(
+    [c.before.goals, c.after.goals],
+    [
+      [0, 1],
+      [1, 0],
+    ],
+    'goals are split at the call',
+  );
+  eq([c.verdict, c.left, c.did[0].goals], ['better', 60, 1], 'and read as better, with what the substitute did');
+  m.minute = 35;
+  eq(Md.calls(m, 0)[0].verdict, null, 'too late to tell');
+  // at a whistle the clock reads 0: the last minute played counts
+  const w = { minute: 0, timeline: [{ m: 45 }, { ev: 'HT' }], idx: 2, events: [] };
+  Md.call(w, 'Praise them');
+  w.timeline.push({ m: 90 }, { ev: 'FT' });
+  w.idx = 4;
+  eq([w.calls[0].min, Md.calls(w, 0)[0].left], [45, 45], 'half-time is 45 and full time is 90');
+}
+
 console.log(
   fails.length ? `FAIL (${fails.length} of ${n})\n - ${fails.join('\n - ')}` : `Unit tests: ${n} checks passed.`,
 );

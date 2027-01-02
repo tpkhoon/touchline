@@ -61,6 +61,7 @@
     L().ensure();
     const d = S().lore && S().lore.clubs[c.id];
     if (!d) return '';
+    const past = !d.fresh;
     const more = c.stadium && d.att.n > c.stadium.cap ? ', when the ground held more standing' : '';
     const o = (id) => (id && S().clubs[id] ? ` v ${cname(id)}` : '');
     const kind = L().kind(c);
@@ -68,9 +69,9 @@
     return `<div class="card"><div class="h3">The club</div>
       ${kind ? `<div class="phrase"><span>${UI.ico(kind.icon)}</span><span><b>${esc(kind.label)}.</b> ${esc(kind.text)}</span></div>` : ''}
       ${c.stadium ? row('Ground', esc(c.stadium.name)) : ''}
-      ${row('Record crowd', `${d.att.n.toLocaleString()}${o(d.att.vs)}${d.att.year ? `<div class="tiny dim">${d.att.year}${more}</div>` : ''}`)}
-      ${d.bigWin ? row('Record win', `${d.bigWin.gf}–${d.bigWin.ga}${o(d.bigWin.vs)}<div class="tiny dim">${d.bigWin.year}</div>`) : ''}
-      ${d.bigLoss ? row('Heaviest defeat', `${d.bigLoss.gf}–${d.bigLoss.ga}${o(d.bigLoss.vs)}<div class="tiny dim">${d.bigLoss.year}</div>`) : ''}
+      ${past ? row('Record crowd', `${d.att.n.toLocaleString()}${o(d.att.vs)}${d.att.year ? `<div class="tiny dim">${d.att.year}${more}</div>` : ''}`) : ''}
+      ${past && d.bigWin ? row('Record win', `${d.bigWin.gf}–${d.bigWin.ga}${o(d.bigWin.vs)}<div class="tiny dim">${d.bigWin.year}</div>`) : ''}
+      ${past && d.bigLoss ? row('Heaviest defeat', `${d.bigLoss.gf}–${d.bigLoss.ga}${o(d.bigLoss.vs)}<div class="tiny dim">${d.bigLoss.year}</div>`) : ''}
       ${peopleRows(c)}
       ${
         rv && c.rival
@@ -85,7 +86,7 @@
             )
           : ''
       }
-      <div class="tiny dim" style="margin-top:8px">Records of the generated past; the Club records card keeps the numbers since this career began.</div></div>`;
+      ${past ? '<div class="tiny dim" style="margin-top:8px">Records of the generated past; the Club records card keeps the numbers since this career began.</div>' : ''}</div>`;
   };
 
   // ---------------------------------------------------------------- honours before the records
