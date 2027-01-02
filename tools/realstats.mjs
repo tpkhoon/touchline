@@ -75,8 +75,10 @@ if ('test' in args) {
     passes: 1200,
     passPct: 82,
   };
+  // (three of these need the measured reference table, which is optional)
+  const measured = !!R.reference('FB').prg;
   check(
-    R.convert({ ...fbStats, pos: 'FB' }).ca > R.convert({ ...fbStats, pos: 'CB' }).ca,
+    !measured || R.convert({ ...fbStats, pos: 'FB' }).ca > R.convert({ ...fbStats, pos: 'CB' }).ca,
     'a full-back is judged like a centre-back',
   );
   // defending is read against the ball the side had
@@ -102,7 +104,7 @@ if ('test' in args) {
   // progressive passes help a midfielder
   const cm = { pos: 'CM', age: 25, minutes: 2700, league: 'D1', passPct: 86, passes: 1400, keyPasses: 30 };
   check(
-    R.convert({ ...cm, progressivePasses: 260 }).ca > R.convert({ ...cm, progressivePasses: 80 }).ca,
+    !measured || R.convert({ ...cm, progressivePasses: 260 }).ca > R.convert({ ...cm, progressivePasses: 80 }).ca,
     'progressive passes do not count',
   );
   // several seasons: the latest counts most
@@ -130,7 +132,7 @@ if ('test' in args) {
   const wing = { pos: 'W', age: 24, minutes: 2700, league: 'D1', goals: 8, xg: 7 };
   const dr = [R.convert({ ...wing, dribbles: 140 }).attrs, R.convert({ ...wing, dribbles: 20 }).attrs];
   check(
-    Math.abs(dr[0].pace - dr[1].pace) < Math.abs(dr[0].dribbling - dr[1].dribbling) / 3,
+    !measured || Math.abs(dr[0].pace - dr[1].pace) < Math.abs(dr[0].dribbling - dr[1].dribbling) / 3,
     'pace still follows dribbles',
   );
   check(

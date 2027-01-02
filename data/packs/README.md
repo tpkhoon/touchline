@@ -25,7 +25,7 @@ Open data has no ratings, so they are estimates. A club's players are ordered by
 Wikipedia article, caps for their country, awards, a little less for a veteran) and the club's generated squad, which already fits the club's
 level and its league, lends its ratings in that order: the best-known player gets the club's best rating. The strength of each club and league
 is the game's. Edit a rating in the world editor or a CSV when you know better. For players a match dataset has seen, the real-stats converter
-(`js/realstats.js`; `npm run refstats`) can move a rating by up to 6 points by how far their numbers sit from what the fame estimate predicts.
+(`js/realstats.js`) can move a rating by up to 6 points by how far their numbers sit from what the fame estimate predicts.
 Positions come from specific Wikidata labels, then shirt numbers, and every squad is topped up with the full-backs, wingers and holding
 midfielders a formation needs.
 

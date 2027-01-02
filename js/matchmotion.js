@@ -191,7 +191,7 @@
     );
   };
 
-  // ---------- Real layouts at restarts (FM.D.LAYOUTS, js/layouts.js, from the StatsBomb 360 frames) ----------
+  // ---------- Layouts at restarts (FM.D.LAYOUTS, when a table of them is loaded; none is shipped) ----------
   // The players of a side go to the places of a real layout: each place to the nearest player still free (the taker and the keeper
   // aside), so the side keeps its own shape as far as it can. places are in global coordinates.
   MV.assign = function (k, places, skip) {
@@ -733,7 +733,7 @@
           tg.x = U.lerp(tg.x, g.x, 0.8);
           tg.y = U.lerp(tg.y, g.y, 0.8);
         });
-      // a corner, throw-in or goal kick: the places of a real layout (StatsBomb 360), for the players assigned to them
+      // a corner, throw-in or goal kick: the places of a layout, when there is one, for the players assigned to them
       if (st.layout) for (const L of st.layout) if (L.k === k) targets[L.i] = { x: L.x, y: L.y };
       // a direct free kick: a wall of two to five (by how far from goal), nine and a bit metres from the ball on the line to the middle of
       // the goal, the defenders nearest to that place making it
@@ -745,7 +745,7 @@
           ux = (105 - bxm) / dm,
           uy = (34 - bym) / dm,
           bd = dm < 20 ? 0 : dm < 26 ? 1 : dm < 32 ? 2 : 3,
-          WB = FM.D.LAYOUTS && FM.D.LAYOUTS.freekick.bands[bd], // (real walls: 6, 4 or 5, 2 and 1 men by distance, 9 to 10 m from the ball)
+          WB = FM.D.LAYOUTS && FM.D.LAYOUTS.freekick.bands[bd], // (a layout's wall, else the usual numbers)
           n = WB ? Math.max(1, Math.round(WB.wallMen)) : dm < 20 ? 5 : dm < 26 ? 4 : dm < 32 ? 3 : 2,
           wd = WB ? WB.wallDist : 9.15,
           cx = bxm + ux * wd,

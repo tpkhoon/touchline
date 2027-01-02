@@ -219,12 +219,23 @@ ok(!R.policy(club({ heritage: 'basque', label: 'Basque' }), man({ nat: 'ESP' }))
 // ---- the real-stats converter and the reference table ----
 const rs = FM.RealStats;
 const g = D.REFSTATS && D.REFSTATS.groups;
-ok(
-  g && ['GK', 'CB', 'FB', 'DM', 'CM', 'AM', 'W', 'ST'].every((k) => g[k]),
-  'the reference table lacks a position group',
-);
-ok(g && g.ST.gls[0] > g.CB.gls[0] * 4, 'strikers score far more than centre-backs in the table');
-ok(g && g.CB.clr[0] > g.FB.clr[0], 'centre-backs clear more than full-backs in the table');
+// (a table is optional; when there is one it must be complete and sensible)
+if (g) {
+  ok(
+    ['GK', 'CB', 'FB', 'DM', 'CM', 'AM', 'W', 'ST'].every((k) => g[k]),
+    'the reference table lacks a position group',
+  );
+  ok(g.ST.gls[0] > g.CB.gls[0] * 4, 'strikers score far more than centre-backs in the table');
+}
+// data whose licence bars commercial use is never shipped
+{
+  const dir = path.join(ROOT, 'js');
+  eq(
+    fs.readdirSync(dir).filter((f) => /statsbomb/i.test(fs.readFileSync(path.join(dir, f), 'utf8'))),
+    [],
+    'no StatsBomb data in the game',
+  );
+}
 eq(rs.position('LWB'), 'WB', 'a position alias');
 const st = { pos: 'ST', age: 25, minutes: 2700, league: 'D1', goals: 15, xg: 14, shots: 90, passes: 500, passPct: 76 };
 eq(JSON.stringify(rs.convert(st)), JSON.stringify(rs.convert(st)), 'the converter is deterministic');

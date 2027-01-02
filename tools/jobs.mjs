@@ -347,7 +347,6 @@ export const CLI_TOOLS = [
     'node tools/xg-check.mjs --data <folder>',
     'judge the shot model like an xG model on a league it has not seen (needs the Wyscout events)',
   ],
-  ['refstats', 'npm run refstats', 'refresh the reference statistics tables from the events data'],
   [
     'shots / passes / carries / movement',
     'npm run shots | passes | carries | movement',

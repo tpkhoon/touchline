@@ -36,9 +36,7 @@ const exprs = (line) => {
 const found = {};
 const files = fs
   .readdirSync(path.join(ROOT, 'js'))
-  .filter(
-    (f) => f.endsWith('.js') && !['changelog.js', 'carries.js', 'layouts.js', 'refstats.js', 'sim.min.js'].includes(f),
-  );
+  .filter((f) => f.endsWith('.js') && !['changelog.js', 'carries.js', 'refstats.js', 'sim.min.js'].includes(f));
 for (const f of files) {
   const lines = fs.readFileSync(path.join(ROOT, 'js', f), 'utf8').split(/\r?\n/);
   lines.forEach((line, i) => {

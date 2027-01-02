@@ -1,4 +1,4 @@
-// The Wyscout half of the reference table (tools/refstats.mjs --wyscout <folder with events_*.json>): per 90 minutes, the average
+// Figures for the reference table (js/refstats.js) from a folder of events_*.json: per 90 minutes, the average
 // and spread of the counts the two providers define alike (goals, assists, shots, completed passes, pass completion, key passes,
 // progressive passes) for each outfield position group, from the five league seasons of the Wyscout public soccer-event dataset
 // (Pappalardo and Massucco, 2019, CC BY 4.0, https://doi.org/10.6084/m9.figshare.c.4415000): 1,826 matches, 2017/18.
@@ -134,46 +134,4 @@ export function wyscoutGroups(dir, min = 450) {
     groups[g] = G;
   }
   return { matches, groups };
-}
-
-// Put the Wyscout figures into a table made from the StatsBomb data: the four counts the providers define alike, each the average of
-// the two sources by minutes, the spread pooled. (tools/refstats.mjs --wyscout, or tools/refstats-merge.mjs on the shipped table)
-export function mergeWyscout(out, wy, round = (v) => Math.round(v * 100) / 100) {
-  if (out.meta.wyscout)
-    throw new Error('This table already has the Wyscout figures in it: make it again from the StatsBomb data');
-  out.meta.wyscout = {
-    matches: wy.matches,
-    source: 'Wyscout public soccer-event dataset (CC BY 4.0)',
-    metrics: ['gls', 'ast', 'sh', 'pct'],
-  };
-  for (const [g, G] of Object.entries(out.groups)) {
-    const w = wy.groups[g];
-    if (!w || g === 'GK') continue;
-    G.playersWyscout = w.players;
-    for (const m of ['gls', 'ast', 'sh', 'pct']) {
-      if (!G[m] || !w[m]) continue;
-      const [ma, sa] = G[m],
-        [mb, sb] = w[m],
-        wa = G.minutes,
-        wb = w.minutes;
-      const mean = (ma * wa + mb * wb) / (wa + wb);
-      const sd = Math.sqrt((wa * (sa ** 2 + (ma - mean) ** 2) + wb * (sb ** 2 + (mb - mean) ** 2)) / (wa + wb));
-      G[m] = [round(mean), round(Math.max(sd, 0.01))];
-    }
-  }
-  return out;
-}
-
-if (process.argv[1] && process.argv[1].endsWith('refstats-wyscout.mjs')) {
-  const dir = process.argv[2] || 'C:/Users/jerom/Downloads/wyscout-events2/data';
-  const { matches, groups } = wyscoutGroups(dir);
-  console.log(matches, 'matches');
-  for (const [g, G] of Object.entries(groups))
-    console.log(
-      g.padEnd(3),
-      String(G.players).padStart(4),
-      ['gls', 'ast', 'sh', 'pas', 'pct', 'kp', 'prg']
-        .map((m) => (G[m] ? `${m} ${G[m][0].toFixed(2)}/${G[m][1].toFixed(2)}` : '-'))
-        .join('  '),
-    );
 }

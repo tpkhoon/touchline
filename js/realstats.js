@@ -8,9 +8,8 @@
 //   several seasons: pass seasons: [latest, the one before, ...], each with its own counts, weighted 3 : 2 : 1
 //
 // How it works: every count is turned into a per-90 rate and compared with what is typical for his position group
-// (z-scores against the typical player of his position group: eight groups, GK, CB, FB, DM, CM, AM, W and ST, measured per
-// 90 minutes from real matches by tools/refstats.mjs into js/refstats.js; the older estimates below fill what that table
-// does not have). Defensive counts are scaled by how much of the ball the opponent had, and passing is judged against his
+// (z-scores against the typical player of his position group: eight groups, GK, CB, FB, DM, CM, AM, W and ST, from a measured
+// per-90 table in js/refstats.js when there is one; the estimates below otherwise, and for what that table does not have). Defensive counts are scaled by how much of the ball the opponent had, and passing is judged against his
 // role's completion and by progressive passes. A position-weighted blend of those is his quality; the league's strength sets the
 // baseline it is measured from, so a good player in a weak league comes out lower than the same numbers in a strong one.
 // Few minutes pull everything back toward the baseline (little evidence). Attributes are the baseline level, moved up or

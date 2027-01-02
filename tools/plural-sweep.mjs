@@ -61,15 +61,7 @@ const WORDS = {
   derbies: ['derby', 'derbies'],
   appearances_: ['appearance'],
 };
-const SKIP = new Set([
-  'changelog.js',
-  'carries.js',
-  'layouts.js',
-  'refstats.js',
-  'sim.min.js',
-  'data.js',
-  'nations.js',
-]);
+const SKIP = new Set(['changelog.js', 'carries.js', 'refstats.js', 'sim.min.js', 'data.js', 'nations.js']);
 const word =
   '(' +
   Object.keys(WORDS)
