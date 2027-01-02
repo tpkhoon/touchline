@@ -24,7 +24,7 @@ if (args.save) {
   } catch (e) {
     text = buf.toString('utf8');
   }
-  const parsed = JSON.parse(text);
+  const parsed = FM.Save.parse(text); // (either form of save)
   delete parsed.report;
   FM.S = FM.Save.relink(FM.Save.unpack(parsed).state);
   W.rosterVer++;

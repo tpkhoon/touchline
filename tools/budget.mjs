@@ -29,9 +29,9 @@ try {
 } catch (e) {
   text = buf.toString('utf8');
 }
-const parsed = JSON.parse(text);
-delete parsed.report;
 const { FM } = loadSim(7);
+const parsed = FM.Save.parse(text); // (either form of save)
+delete parsed.report;
 const Sea = FM.Season,
   W = FM.W;
 const t0 = performance.now();

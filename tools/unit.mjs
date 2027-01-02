@@ -1118,6 +1118,33 @@ try {
   ok(parts && parts.every((p) => p.length <= Sv.CHUNK && p.length * 2 < 64e6), 'no piece is near the browser limit');
   // (a packed world is about 130 MB: it must come out in pieces, none over the limit)
   ok(Sv.CHUNK * 2 * 4 < 133169152, 'a handful of chunks in one transaction stays far under the value limit');
+
+  // a save in parts: lines of JSON, so a long career is never one string
+  const was = [Sv.CHUNK, Sv.LINE];
+  [Sv.CHUNK, Sv.LINE] = [120, 40]; // (small, so a little state is cut many times)
+  const state = {
+    version: Sv.VERSION,
+    year: 2040,
+    none: null,
+    news: [],
+    archive: Array.from({ length: 30 }, (_, i) => ({ year: 2010 + i, note: 'Đặng\nline' + i })),
+    clubs: Object.fromEntries(Array.from({ length: 30 }, (_, i) => ['c' + i, { id: 'c' + i, gone: undefined }])),
+    records: {},
+  };
+  const pieces = Sv.packParts(state, { plain: true });
+  ok(pieces.length > 5 && Sv.isParts(pieces), 'a state is packed in many parts');
+  eq(
+    Sv.parse(pieces),
+    JSON.parse(JSON.stringify(state)),
+    'and opens as the same state, empty lists and objects and all',
+  );
+  const joined = pieces.join('');
+  eq(Sv.parse(joined), Sv.parse(pieces), 'the same from one string');
+  eq(Sv.parse([joined.slice(0, 3e1), joined.slice(3e1, 2e2), joined.slice(2e2)]), Sv.parse(pieces), 'or cut anywhere');
+  eq(Sv.parse(JSON.stringify(state)), Sv.parse(pieces), 'a save from before, in one string, still opens');
+  eq(Sv.lengthOf(pieces), joined.length, 'its length is the length of its parts');
+  eq(Sv.splitValue(pieces), pieces, 'and the parts are stored as they are');
+  [Sv.CHUNK, Sv.LINE] = was;
 }
 
 // ---- derby names: one article ("win the The Old Firm" was in two playtest reports) ----
@@ -3344,6 +3371,35 @@ eq(
     FM.S = was.S;
     Object.assign(FM.W, was.W);
     FM.Transfers.canRegister = was.reg;
+  }
+}
+
+// Tactics travel: new managers sometimes take up the champion's formation; without a champion nothing changes
+{
+  const was = { S: FM.S, userClub: FM.W.userClub, isUser: FM.W.isUser, add: FM.News.add };
+  try {
+    const news = [];
+    FM.S = { user: { tactic: { formation: '5-4-1' } } };
+    Object.assign(FM.W, { userClub: () => ({ id: 'me', nat: 'ENG' }), isUser: (id) => id === 'me' });
+    FM.News.add = (x) => news.push(x.title);
+    const share = () => {
+      let hits = 0;
+      for (let i = 0; i < 4000; i++) hits += FM.W.aiTactic({ rep: 60, nat: 'ENG' }).formation === '5-4-1';
+      return hits / 4000;
+    };
+    ok(share() < 0.15, 'with no champion yet, 5-4-1 stays rare');
+    FM.Season.noteTrend('ENG', { id: 'me', name: 'Us' });
+    eq(FM.S.trend.ENG, { f: '5-4-1', c: 'me' }, 'your title makes your shape the one studied');
+    const after = share();
+    ok(after > 0.25 && after < 0.42, `some new managers copy it, most do not (${after})`);
+    FM.Season.noteTrend('ENG', { id: 'me', name: 'Us' });
+    eq(news.length, 1, 'the news tells it once, not again while the shape stays');
+    FM.Season.noteTrend('ESP', { id: 'x', name: 'Them', tactic: { formation: '3-5-2' } });
+    eq([FM.S.trend.ESP.f, news.length], ['3-5-2', 1], 'abroad it is noted without news');
+  } finally {
+    FM.S = was.S;
+    Object.assign(FM.W, { userClub: was.userClub, isUser: was.isUser });
+    FM.News.add = was.add;
   }
 }
 

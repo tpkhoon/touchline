@@ -18,8 +18,8 @@
       m = FM.Save.metaOf ? FM.Save.metaOf(UI.slot) : null;
     let kb = '';
     try {
-      const raw = await FM.Save.read(UI.slot);
-      kb = raw ? ` · save ${Math.round(raw.length / 1024)} KB` : '';
+      const raw = await FM.Save.readParts(UI.slot);
+      kb = raw ? ` · save ${Math.round(FM.Save.lengthOf(raw) / 1024)} KB` : '';
     } catch (e) {
       /* no size */
     }

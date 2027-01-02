@@ -83,7 +83,7 @@
   R.takePacked = (S) => {
     const p = R.packed;
     R.packed = null;
-    return p && p.S === S ? p.str : null;
+    return p && p.S === S ? p.parts : null;
   };
   R.last = null;
 
@@ -149,7 +149,7 @@
             if (m.id !== id) return;
             if (m.type === 'progress') prog(m.n, m.label);
             else if (m.type === 'done') {
-              FM.S = FM.Save.relink(JSON.parse(m.json));
+              FM.S = FM.Save.relink(FM.Save.parse(m.parts, { release: true }));
               R.packed = null;
               waiting = { S: FM.S, saves: (FM.UI && FM.UI._saves) || 0, fn: null, t: null };
               res(m.out);
@@ -159,12 +159,12 @@
               clearTimeout(w.t);
               waiting = null;
               // (kept only if nothing was saved since the day came back: a save made since is fresher than this one)
-              if (((FM.UI && FM.UI._saves) || 0) === w.saves) R.packed = { S: FM.S, str: m.packed };
+              if (((FM.UI && FM.UI._saves) || 0) === w.saves) R.packed = { S: FM.S, parts: m.packed };
               if (w.fn) w.fn();
             } else if (m.type === 'error') rej(Object.assign(new Error(m.message), { sim: true })); // the season code threw
           };
           w.onerror = (e) => rej(new Error(e.message || 'worker error'));
-          w.postMessage({ type: 'run', id, mode, arg, json: JSON.stringify(FM.S) });
+          w.postMessage({ type: 'run', id, mode, arg, parts: FM.Save.packParts(FM.S, { plain: true }) });
         }),
     );
   }

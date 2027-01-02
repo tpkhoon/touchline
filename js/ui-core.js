@@ -657,7 +657,7 @@
     FM.mark('load-start');
     let raw = null;
     try {
-      raw = await FM.Save.read(n);
+      raw = await FM.Save.readParts(n);
     } catch (e) {
       console.warn('save read failed', e);
     }
@@ -695,7 +695,7 @@
       step = 'upgrading the save';
       if (from < FM.Save.VERSION) {
         // Keep the original, then write the upgraded save straight away
-        await FM.Save.keepBackup(n, await FM.Save.read(n));
+        await FM.Save.keepBackup(n, await FM.Save.readParts(n));
         UI.save();
         setTimeout(() => UI.toast(`Save upgraded to the latest format (v${from} → v${FM.Save.VERSION})`, 3200), 400);
       }
@@ -719,7 +719,7 @@
       console.warn(`load failed while ${step}`, e);
       if (!raw)
         try {
-          raw = await FM.Save.read(n);
+          raw = await FM.Save.readParts(n);
         } catch (e2) {}
       UI.loadFailed(n, step, e, raw);
       return false;

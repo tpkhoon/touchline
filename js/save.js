@@ -467,11 +467,131 @@
   // ---------- Serialise ----------
   // Compact player format (attributes rounded, derived fields dropped) — much smaller saves
   Sv.pack = (s) => JSON.stringify({ ...s, players: W.packPlayers(s.players), pz: 1 });
+
+  // ---------- A save in parts ----------
+  // A long career's save is hundreds of megabytes of text: one string of it ran a computer out of memory after thirty seasons, and an
+  // engine cannot hold a string much over 500 million characters at all. So the game stores it as lines, each a complete piece of JSON
+  // ([key, kind, value]: 'v' the whole value, 'o' some entries of an object, 'a' some items of a list), gathered into parts of about
+  // Sv.CHUNK characters: nothing ever needs the whole save as one string, writing or reading. A save from before (one JSON object) is
+  // still read as it is. Players go last, so each line of them is unpacked as it arrives, with the rest of the world already there.
+  Sv.HEAD = '{"tlp":1}\n';
+  Sv.LINE = 1e6; // characters (a line passes it by one entry at most)
+  Sv.isParts = (raw) => (Array.isArray(raw) ? raw[0] || '' : String(raw)).startsWith(Sv.HEAD);
+  // opts.plain: the state as it is (what the simulation worker is sent), not with the players packed as a save keeps them
+  Sv.packParts = function (s, opts) {
+    const plain = !!(opts && opts.plain);
+    const parts = [];
+    let lines = [Sv.HEAD],
+      size = Sv.HEAD.length;
+    const flush = () => {
+      if (lines.length) parts.push(lines.join(''));
+      lines = [];
+      size = 0;
+    };
+    const line = (key, kind, body) => {
+      const text = `[${JSON.stringify(key)},"${kind}",${body}]\n`;
+      if (size && size + text.length > Sv.CHUNK) flush();
+      lines.push(text);
+      size += text.length;
+    };
+    const entries = (key, kind, items) => {
+      let buf = [],
+        len = 0,
+        wrote = false;
+      const out = () => {
+        line(key, kind, kind === 'a' ? `[${buf.join(',')}]` : `{${buf.join(',')}}`);
+        buf = [];
+        len = 0;
+        wrote = true;
+      };
+      for (const item of items) {
+        buf.push(item);
+        len += item.length;
+        if (len >= Sv.LINE) out();
+      }
+      if (buf.length || !wrote) out();
+    };
+    const list = function* (a) {
+      for (let i = 0; i < a.length; i++) yield JSON.stringify(a[i]) ?? 'null';
+    };
+    const object = function* (o, form) {
+      for (const k in o) {
+        const text = JSON.stringify(form ? form(o[k]) : o[k]);
+        if (text !== undefined) yield `${JSON.stringify(k)}:${text}`;
+      }
+    };
+    if (!plain) line('pz', 'v', '1');
+    for (const key in s) {
+      if (key === 'players' || key === 'pz') continue;
+      const v = s[key];
+      if (Array.isArray(v)) entries(key, 'a', list(v));
+      else if (v && typeof v === 'object') entries(key, 'o', object(v));
+      else if (v !== undefined) line(key, 'v', JSON.stringify(v));
+    }
+    if (s.players) entries('players', 'o', object(s.players, plain ? null : W.packPlayer));
+    flush();
+    return parts;
+  };
+  // Each line of a save in parts, wherever the parts are cut. release: a part is let go (taken out of the list) once it is read
+  const eachLine = function (parts, release, fn) {
+    let rest = '';
+    for (let i = 0; i < parts.length; i++) {
+      const text = rest ? rest + parts[i] : parts[i];
+      if (release) parts[i] = '';
+      let from = 0;
+      for (let end = text.indexOf('\n'); end >= 0; end = text.indexOf('\n', from)) {
+        fn(text.slice(from, end));
+        from = end + 1;
+      }
+      rest = text.slice(from);
+    }
+    if (rest) fn(rest);
+  };
+  // The object a save holds, in either form (players still packed when the save keeps them so). opts.players(state, entries): takes the
+  // players of a save in parts line by line, in place of keeping them as they are
+  Sv.parse = function (raw, opts) {
+    if (!Sv.isParts(raw)) return JSON.parse(Array.isArray(raw) ? raw.join('') : raw);
+    const out = {};
+    let first = true;
+    eachLine(Array.isArray(raw) ? raw : [raw], opts && opts.release, (text) => {
+      if (first) return void (first = false); // (the head)
+      const [key, kind, value] = JSON.parse(text);
+      if (kind === 'v') out[key] = value;
+      else if (kind === 'a') {
+        const a = out[key] || (out[key] = []);
+        for (const x of value) a.push(x);
+      } else if (key === 'players' && opts && opts.players) {
+        opts.players(out, value);
+      } else Object.assign(out[key] || (out[key] = {}), value);
+    });
+    return out;
+  };
+
   // Parse, unpack and upgrade. Returns { state, from }.
   // opts.world: a prepared world (no manager yet) rather than a career, so it has no user
   Sv.unpack = function (raw, opts) {
-    const fromText = typeof raw === 'string';
-    const st = fromText ? JSON.parse(raw) : raw;
+    const fromText = typeof raw === 'string' || Array.isArray(raw);
+    let st = raw;
+    if (fromText) {
+      const inParts = Sv.isParts(raw);
+      const before = FM.S;
+      try {
+        st = Sv.parse(raw, {
+          release: Array.isArray(raw) && !!(opts && opts.holder),
+          players: inParts
+            ? (state, entries) => {
+                FM.S = state; // (a player is unpacked with the save's own date)
+                if (!state.pz) return void Object.assign(state.players || (state.players = {}), entries);
+                const into = state.players || (state.players = {});
+                for (const id in entries) into[id] = W.unpackPlayer(entries[id]);
+              }
+            : null,
+        });
+      } finally {
+        FM.S = before;
+      }
+      if (inParts) delete st.pz;
+    }
     raw = null; // (the text is not needed again; a caller that gave it in opts.holder lets go of it too, so a big save is not in memory three times over)
     if (opts && opts.holder) opts.holder.raw = null;
     if (!st || typeof st !== 'object' || !st.players || !st.clubs || (!st.user && !(opts && opts.world)))
@@ -543,9 +663,13 @@
   // under k, all in one transaction, so a save is stored whole or not at all.
   Sv.CHUNK = 12e6; // characters (24 MB at most)
   Sv.splitValue = (v) =>
-    typeof v === 'string' && v.length > Sv.CHUNK
-      ? Array.from({ length: Math.ceil(v.length / Sv.CHUNK) }, (_, i) => v.slice(i * Sv.CHUNK, (i + 1) * Sv.CHUNK))
-      : null;
+    Array.isArray(v)
+      ? v // (already in parts)
+      : typeof v === 'string' && v.length > Sv.CHUNK
+        ? Array.from({ length: Math.ceil(v.length / Sv.CHUNK) }, (_, i) => v.slice(i * Sv.CHUNK, (i + 1) * Sv.CHUNK))
+        : null;
+  const lengthOf = (v) => (Array.isArray(v) ? v.reduce((n, p) => n + p.length, 0) : v.length);
+  Sv.lengthOf = lengthOf;
   const IDB = {
     kind: 'idb',
     open() {
@@ -593,11 +717,15 @@
         t.onabort = () => rej(t.error || new Error('The browser did not store the save.'));
       });
     },
-    async get(k) {
+    async getParts(k) {
       const v = await IDB.raw(k);
-      if (!(v && typeof v === 'object' && v.chunks > 0)) return v;
+      if (!(v && typeof v === 'object' && v.chunks > 0)) return typeof v === 'string' ? [v] : null;
       const parts = await Promise.all(Array.from({ length: v.chunks }, (_, i) => IDB.raw(k + '#c' + i)));
-      return parts.every((p) => typeof p === 'string') ? parts.join('') : null; // (a part missing: nothing, not half a save)
+      return parts.every((p) => typeof p === 'string') ? parts : null; // (a part missing: nothing, not half a save)
+    },
+    async get(k) {
+      const parts = await IDB.getParts(k);
+      return parts ? parts.join('') : null;
     },
     async del(k) {
       const db = await IDB.open(),
@@ -629,7 +757,7 @@
         tmp = gz + '.tmp';
       let data = null,
         size = 0;
-      if (typeof v === 'string' && v.length > 1e6 && typeof CompressionStream !== 'undefined') {
+      if (lengthOf(v) > 1e6 && typeof CompressionStream !== 'undefined') {
         const bytes = await Sv.gzip(v);
         size = bytes.length;
         let b = '';
@@ -639,7 +767,8 @@
       }
       if (data === null) {
         // (small: a summary, or no compression here): plain text as before
-        await F.writeFile({ path: path + '.tmp', data: v, directory: 'DATA', encoding: 'utf8', recursive: true });
+        const text = Array.isArray(v) ? v.join('') : v;
+        await F.writeFile({ path: path + '.tmp', data: text, directory: 'DATA', encoding: 'utf8', recursive: true });
         try {
           await F.deleteFile({ path, directory: 'DATA' });
         } catch (e) {
@@ -674,6 +803,10 @@
       return true;
     },
     async get(k) {
+      const parts = await FILES.getParts(k);
+      return parts ? parts.join('') : null;
+    },
+    async getParts(k) {
       const F = FILES.fs(),
         path = FILES.path(k);
       // (the finished file, then one left behind by a write that was cut off between the old file going and the new one being named)
@@ -683,15 +816,15 @@
           const bin = atob(b64);
           const bytes = new Uint8Array(bin.length);
           for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          const text = await Sv.gunzip(bytes);
-          if (text) return text;
+          const parts = await Sv.gunzipParts(bytes);
+          if (parts.length) return parts;
         } catch (e) {
           /* not there, or cut short: the next one */
         }
       }
       for (const p of [path, path + '.tmp']) {
         try {
-          return (await F.readFile({ path: p, directory: 'DATA', encoding: 'utf8' })).data;
+          return [(await F.readFile({ path: p, directory: 'DATA', encoding: 'utf8' })).data];
         } catch (e) {
           /* try next */
         }
@@ -734,12 +867,13 @@
   Sv.last = null;
   Sv.write = function (slot, S, packed) {
     const began = Date.now();
-    const json = packed || Sv.pack(S);
+    const json = packed || Sv.packParts(S);
+    const size = lengthOf(json);
     const pack = packed ? null : Date.now() - began;
     const m0 = Sv.meta(S),
       prev = Sv.metaOf(slot);
     if (prev && prev.label) m0.label = prev.label; // (the name the player gave the save stays through every save)
-    m0.size = json.length; // (characters of text: the load list shows it, so a player can see what a slot weighs)
+    m0.size = size; // (characters of text: the load list shows it, so a player can see what a slot weighs)
     const meta = JSON.stringify(m0);
     const stored = () => {
       ls.set(META(slot), meta);
@@ -749,7 +883,7 @@
     const job = queue.then(async () => {
       const st = Sv.store();
       const from = Date.now(); // (after any write queued ahead of this one)
-      const timed = () => (Sv.last = { pack, store: Date.now() - from, size: json.length });
+      const timed = () => (Sv.last = { pack, store: Date.now() - from, size });
       try {
         await st.put(KEY(slot), json);
         await st.put(META(slot), meta);
@@ -759,7 +893,7 @@
         return true;
       } catch (e) {
         // No IndexedDB (private mode) or the file write failed: fall back to localStorage
-        if (ls.set(KEY(slot), json)) {
+        if (size < 1e7 && ls.set(KEY(slot), Array.isArray(json) ? json.join('') : json)) {
           stored();
           timed();
           return true;
@@ -772,20 +906,27 @@
     queue = job.catch(() => {});
     return job;
   };
-  Sv.read = async function (slot) {
+  // The save in a slot as the parts it is kept in (what loading and exporting use: no step joins a long save into one string)
+  Sv.readParts = async function (slot) {
     // (a copy in localStorage is only there when the store refused the last write, and every write that the store takes removes it: so it is
     // the newer one, and is read first)
-    let raw = ls.get(KEY(slot));
-    if (!raw)
+    const local = ls.get(KEY(slot));
+    let parts = local ? [local] : null;
+    if (!parts)
       try {
-        raw = await Sv.store().get(KEY(slot));
+        parts = await Sv.store().getParts(KEY(slot));
       } catch (e) {}
-    if (!raw && Sv.native()) {
+    if (!parts && Sv.native()) {
       try {
-        raw = await IDB.get(KEY(slot));
+        parts = await IDB.getParts(KEY(slot));
       } catch (e) {}
     }
-    return raw || null;
+    return parts || null;
+  };
+  // The same as one string (for the tools and tests)
+  Sv.read = async function (slot) {
+    const parts = await Sv.readParts(slot);
+    return parts ? parts.join('') : null;
   };
   Sv.remove = async function (slot) {
     ls.del(KEY(slot));
@@ -812,7 +953,7 @@
       if (m) return JSON.parse(m);
       const raw = ls.get(KEY(n));
       if (!raw) return null;
-      const s = JSON.parse(raw),
+      const s = Sv.parse(raw),
         c = s.clubs[s.user.clubId];
       return { club: c, year: s.year, day: s.day, name: s.user.name, version: s.version };
     } catch (e) {
@@ -849,8 +990,9 @@
   // ---------- Backup export / import ----------
   // A .touchline file is the packed save, gzip-compressed when the browser can (about 5× smaller)
   Sv.gzip = async function (str) {
-    if (typeof CompressionStream === 'undefined') return new TextEncoder().encode(str);
-    const cs = new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'));
+    const pieces = Array.isArray(str) ? str : [str];
+    if (typeof CompressionStream === 'undefined') return new Uint8Array(await new Blob(pieces).arrayBuffer());
+    const cs = new Blob(pieces).stream().pipeThrough(new CompressionStream('gzip'));
     return new Uint8Array(await new Response(cs).arrayBuffer());
   };
   Sv.gunzip = async function (bytes) {
@@ -860,13 +1002,50 @@
     const ds = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     return new Response(ds).text();
   };
+  // The text of a file in parts (a long career's is too big to open as one string)
+  Sv.gunzipParts = async function (bytes) {
+    let stream = new Blob([bytes]).stream();
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+      if (typeof DecompressionStream === 'undefined')
+        throw Object.assign(new Error("This device can't open compressed backups."), { code: 'no-gzip' });
+      stream = stream.pipeThrough(new DecompressionStream('gzip'));
+    }
+    const reader = stream.getReader(),
+      decoder = new TextDecoder(),
+      parts = [];
+    let buf = [],
+      size = 0;
+    const flush = () => {
+      if (size) parts.push(buf.join(''));
+      buf = [];
+      size = 0;
+    };
+    for (;;) {
+      const { value, done } = await reader.read();
+      const text = done ? decoder.decode() : decoder.decode(value, { stream: true });
+      if (text) {
+        buf.push(text);
+        size += text.length;
+        if (size >= Sv.CHUNK) flush();
+      }
+      if (done) break;
+    }
+    flush();
+    return parts;
+  };
   // report: what a problem report adds to the file (the player's note, the version details, the part of the game it was about) as a
   // "report" section after the save; opening the file as a backup ignores it, and the developer dashboard's report inspector reads it
   Sv.exportFile = async function (slot, report) {
-    let raw = await Sv.read(slot);
+    const raw = await Sv.readParts(slot);
     const m = Sv.metaOf(slot);
     if (!raw) throw new Error('Nothing saved in that slot yet.');
-    if (report) raw = raw.replace(/\}\s*$/, ',"report":' + JSON.stringify(report) + '}');
+    if (report) {
+      if (Sv.isParts(raw)) raw.push(`["report","v",${JSON.stringify(report)}]\n`);
+      else {
+        const end = raw.length - 1;
+        raw[end] = raw[end].replace(/\}\s*$/, ',"report":' + JSON.stringify(report) + '}');
+      }
+    }
     const bytes = await Sv.gzip(raw);
     const slug = (m && m.club ? m.club.name : 'career')
       .toLowerCase()
@@ -876,20 +1055,20 @@
   };
   // Returns the upgraded state (throws with a readable message on a bad file)
   Sv.importBytes = async function (bytes) {
-    let text;
+    let parts;
     try {
-      text = await Sv.gunzip(bytes);
+      parts = await Sv.gunzipParts(bytes);
     } catch (e) {
       throw e.code ? e : new Error('That file could not be read.');
     }
-    let parsed;
+    let res;
     try {
-      parsed = JSON.parse(text);
+      res = Sv.unpack(parts, { holder: {} });
     } catch (e) {
+      if (e.code) throw e;
       throw new Error('That file is not a Touchline save.');
     }
-    delete parsed.report; // (a problem report is a backup with a note after it)
-    const res = Sv.unpack(parsed);
+    delete res.state.report; // (a problem report is a backup with a note after it)
     FM.U.cleanDeep(res.state); // (a backup somebody else made: its names and notes are cleaned once, as it comes in)
     return res;
   };

@@ -39,7 +39,7 @@ export function testFile(file, { days = 5 } = {}) {
   let text, parsed;
   try {
     text = read(file);
-    parsed = JSON.parse(text);
+    parsed = loadSim(7).FM.Save.parse(text); // (either form of save)
   } catch (e) {
     return { ...info, ok: false, problems: ['is not a readable save: ' + e.message] };
   }
@@ -817,6 +817,7 @@ export async function testFailedWrite() {
       return true;
     },
     get: async (k) => disk.get(k) ?? null,
+    getParts: async (k) => (disk.has(k) ? [disk.get(k)] : null),
     del: async (k) => disk.delete(k),
   });
   const state = (day) => ({

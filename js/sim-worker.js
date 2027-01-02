@@ -21,7 +21,7 @@ self.onmessage = async function (e) {
   if (d.type !== 'run') return;
   const FM = self.FM,
     Sea = FM.Season;
-  const state = JSON.parse(d.json); // JSON is ~2.5× cheaper than structured clone for a world this size
+  const state = FM.Save.parse(d.parts, { release: true }); // JSON is ~2.5× cheaper than structured clone for a world this size
   FM.DbImport.restore(state); // a world from a database has its own clubs and leagues in the game's data
   FM.S = FM.Save.relink(state);
   const progress = (n, label) => self.postMessage({ type: 'progress', id: d.id, n, label });
@@ -42,8 +42,8 @@ self.onmessage = async function (e) {
     }
     // Send back the new world, plus the save file already packed, so the main thread doesn't have to
     // The day's result goes back at once; the save file is packed after, so the screen does not wait for it (about a second)
-    self.postMessage({ type: 'done', id: d.id, json: JSON.stringify(FM.S), out });
-    self.postMessage({ type: 'packed', id: d.id, packed: FM.Save.pack(FM.S) });
+    self.postMessage({ type: 'done', id: d.id, parts: FM.Save.packParts(FM.S, { plain: true }), out });
+    self.postMessage({ type: 'packed', id: d.id, packed: FM.Save.packParts(FM.S) });
   } catch (err) {
     self.postMessage({ type: 'error', id: d.id, message: String((err && err.stack) || err) });
   }

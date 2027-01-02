@@ -2746,6 +2746,7 @@
         ypoty: ypoty && { pid: ypoty.id, name: W.name(ypoty), club: ypoty.clubId },
       };
       const champ = S.clubs[champId];
+      if (comp.tier === 1) Sea.noteTrend(comp.nat, champ);
       // every tournament's champion has the title (the same club can have both)
       for (const r of results.filter(Boolean).length ? results.filter(Boolean) : [{ champion: champId }])
         S.clubs[r.champion].titles[comp.id] = (S.clubs[r.champion].titles[comp.id] || 0) + 1;
@@ -3009,6 +3010,7 @@
       FM.Stories.seasonEnd(entry);
       if (S.nteams) {
         entry.intl = FM.Intl.seasonResults();
+        entry.strength = FM.Intl.strengths(); // (the national generations are read from every season, worked or not)
         summary.intl = entry.intl;
         FM.Intl.seasonEnd(entry);
       }
@@ -3637,6 +3639,26 @@
           `${m.fn} ${m.ln} retires from management`,
           `After a long career, ${c.name}'s manager calls it a day.`,
         );
+    });
+  };
+
+  // The champion's shape is the one coaches study (see W.aiFormation). It makes the news at home when it changes.
+  Sea.noteTrend = function (nat, champ) {
+    const S = FM.S,
+      mine = W.isUser(champ.id),
+      f = ((mine ? S.user.tactic : champ.tactic) || {}).formation;
+    if (!D.FORMATIONS[f]) return;
+    S.trend = S.trend || {};
+    const prev = S.trend[nat];
+    S.trend[nat] = { f, c: champ.id };
+    const home = W.userClub();
+    if (!home || home.nat !== nat || (prev && prev.f === f)) return;
+    FM.News.add({
+      type: 'world',
+      cat: 'managers',
+      title: mine ? `Rivals take notes on your ${f}` : `Coaches take notes on ${champ.name}'s ${f}`,
+      body: `${champ.name} won the title playing ${f}. Expect some new managers to set up the same way.`,
+      clubId: champ.id,
     });
   };
 

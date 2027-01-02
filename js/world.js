@@ -2371,9 +2371,17 @@
     '4-3-1-2': 0.3,
     '5-4-1': 0.4,
   };
+  // Tactics travel: a new manager sometimes takes up the shape of his country's last champion (S.trend, set at the end
+  // of each season). Only the formation, which is drawn alike at big and small clubs, so long saves do not drift.
+  W.TREND = 0.3;
+  W.aiFormation = (c) => {
+    const t = c.nat && FM.S && FM.S.trend && FM.S.trend[c.nat];
+    if (t && Math.random() < W.TREND) return t.f;
+    return U.wpick(Object.keys(W.AI_FORMATIONS), (f) => W.AI_FORMATIONS[f]);
+  };
   W.aiTactic = (c) =>
     W.newTactic(
-      U.wpick(Object.keys(W.AI_FORMATIONS), (f) => W.AI_FORMATIONS[f]),
+      W.aiFormation(c),
       { fan: 'Short', giant: 'Possession', oil: 'Possession', youth: 'Short' }[c.identity] ||
         (c.rep < 60 ? 'Counter' : U.pick(D.BUILDUP)),
       c.rep > 75 ? 'High Press' : U.pick(D.PRESS),
